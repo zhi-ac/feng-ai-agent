@@ -1,35 +1,62 @@
 <template>
-  <div class="chat-page">
+  <div class="chat-page love-theme">
+    <div class="chat-bg">
+      <div class="bg-orb orb-1"></div>
+      <div class="bg-orb orb-2"></div>
+    </div>
+
     <div class="chat-header">
-      <button class="back-btn" @click="$router.push('/')">← 返回</button>
-      <h2>💕 AI 恋爱大师</h2>
-      <span class="chat-id">会话: {{ chatId.slice(0, 8) }}...</span>
+      <button class="back-btn" @click="$router.push('/')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18">
+          <path d="M19 12H5M12 19l-7-7 7-7"/>
+        </svg>
+      </button>
+      <div class="header-center">
+        <span class="header-dot"></span>
+        <h2>AI 恋爱大师</h2>
+      </div>
+      <span class="chat-id">{{ chatId.slice(0, 8) }}</span>
     </div>
 
     <div class="chat-messages" ref="messagesRef">
       <div
         v-for="(msg, index) in messages"
         :key="index"
-        :class="['message', msg.role === 'user' ? 'user' : 'assistant']"
+        :class="['message', msg.role]"
       >
-        <div class="avatar">{{ msg.role === 'user' ? '👤' : '💕' }}</div>
-        <div class="bubble">
+        <div class="msg-avatar">
+          <template v-if="msg.role === 'user'">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="18" height="18">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"/>
+            </svg>
+          </template>
+          <template v-else>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="18" height="18">
+              <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+            </svg>
+          </template>
+        </div>
+        <div class="msg-bubble">
           <span v-html="renderContent(msg.content)"></span>
           <span v-if="msg.loading" class="cursor">▌</span>
         </div>
       </div>
     </div>
 
-    <div class="chat-input">
-      <input
-        v-model="inputText"
-        placeholder="输入你的情感问题..."
-        @keyup.enter="sendMessage"
-        :disabled="loading"
-      />
-      <button @click="sendMessage" :disabled="loading || !inputText.trim()">
-        {{ loading ? '回复中...' : '发送' }}
-      </button>
+    <div class="chat-input-wrap">
+      <div class="input-container">
+        <input
+          v-model="inputText"
+          placeholder="说点什么..."
+          @keyup.enter="sendMessage"
+          :disabled="loading"
+        />
+        <button @click="sendMessage" :disabled="loading || !inputText.trim()" class="send-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18">
+            <path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/>
+          </svg>
+        </button>
+      </div>
     </div>
   </div>
 </template>
@@ -85,7 +112,6 @@ async function sendMessage() {
   eventSource = new EventSource(`/api/ai/love_app/chat/sse?${params.toString()}`)
 
   eventSource.onmessage = (event) => {
-    // 通过响应式代理修改，确保 Vue 检测到变化
     messages.value[aiMsgIndex].content += event.data
     scrollToBottom()
   }
@@ -105,61 +131,128 @@ async function sendMessage() {
   display: flex;
   flex-direction: column;
   height: 100vh;
-  background: linear-gradient(180deg, #1a1a2e, #16213e);
+  position: relative;
+  background: var(--bg-deep);
+  overflow: hidden;
 }
 
+/* ── Background Effects ── */
+.chat-bg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.bg-orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(80px);
+  opacity: 0.12;
+}
+
+.love-theme .orb-1 {
+  width: 400px;
+  height: 400px;
+  top: -100px;
+  right: -100px;
+  background: var(--love-primary);
+}
+
+.love-theme .orb-2 {
+  width: 300px;
+  height: 300px;
+  bottom: 50px;
+  left: -80px;
+  background: var(--love-secondary);
+}
+
+/* ── Header ── */
 .chat-header {
   display: flex;
   align-items: center;
   gap: 1rem;
-  padding: 0.75rem 1.5rem;
-  background: rgba(255, 107, 107, 0.15);
-  border-bottom: 1px solid rgba(255, 107, 107, 0.2);
-  backdrop-filter: blur(10px);
+  padding: 0.75rem 1.25rem;
+  position: relative;
+  z-index: 10;
+  background: rgba(5, 5, 16, 0.8);
+  backdrop-filter: blur(20px);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .back-btn {
-  background: none;
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  color: rgba(255, 255, 255, 0.8);
-  padding: 0.4rem 0.8rem;
-  border-radius: 8px;
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: transparent;
+  color: var(--text-secondary);
   cursor: pointer;
-  font-size: 0.85rem;
-  transition: all 0.2s;
+  transition: all 0.25s ease;
 }
 
 .back-btn:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: #fff;
+  border-color: var(--love-primary);
+  color: var(--love-primary);
+  box-shadow: 0 0 12px var(--love-glow-soft);
+}
+
+.header-center {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex: 1;
+}
+
+.header-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--love-primary);
+  box-shadow: 0 0 8px var(--love-glow);
+  animation: pulse 2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.5; transform: scale(0.85); }
 }
 
 .chat-header h2 {
-  color: #fff;
-  font-size: 1.1rem;
+  font-family: var(--font-display);
+  font-size: 0.85rem;
   font-weight: 600;
-  flex: 1;
+  letter-spacing: 0.08em;
+  color: var(--text-primary);
 }
 
 .chat-id {
-  color: rgba(255, 255, 255, 0.4);
-  font-size: 0.75rem;
+  font-family: var(--font-display);
+  font-size: 0.65rem;
+  color: var(--text-muted);
+  letter-spacing: 0.1em;
 }
 
+/* ── Messages ── */
 .chat-messages {
   flex: 1;
   overflow-y: auto;
-  padding: 1.5rem;
+  padding: 1.5rem 1.25rem;
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 1.25rem;
+  position: relative;
+  z-index: 1;
 }
 
 .message {
   display: flex;
-  gap: 0.75rem;
-  max-width: 80%;
-  animation: fadeIn 0.3s ease;
+  gap: 0.6rem;
+  max-width: 78%;
+  animation: msgIn 0.4s var(--ease-out-expo) both;
 }
 
 .message.user {
@@ -171,99 +264,141 @@ async function sendMessage() {
   align-self: flex-start;
 }
 
-.avatar {
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
+.msg-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.1rem;
   flex-shrink: 0;
-  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--border-subtle);
 }
 
-.bubble {
-  padding: 0.75rem 1rem;
-  border-radius: 16px;
-  line-height: 1.6;
-  font-size: 0.95rem;
+.message.user .msg-avatar {
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+}
+
+.message.assistant .msg-avatar {
+  background: rgba(255, 62, 108, 0.1);
+  color: var(--love-primary);
+  border-color: rgba(255, 62, 108, 0.15);
+  box-shadow: 0 0 12px var(--love-glow-soft);
+}
+
+.msg-bubble {
+  padding: 0.7rem 1rem;
+  border-radius: 14px;
+  line-height: 1.65;
+  font-size: 0.9rem;
   word-break: break-word;
+  position: relative;
 }
 
-.message.user .bubble {
-  background: linear-gradient(135deg, #ff6b6b, #ee5a24);
-  color: #fff;
+.message.user .msg-bubble {
+  background: linear-gradient(135deg, rgba(255,62,108,0.15), rgba(255,107,157,0.1));
+  color: var(--text-primary);
+  border: 1px solid rgba(255, 62, 108, 0.15);
   border-bottom-right-radius: 4px;
 }
 
-.message.assistant .bubble {
-  background: rgba(255, 255, 255, 0.1);
-  color: rgba(255, 255, 255, 0.9);
+.message.assistant .msg-bubble {
+  background: var(--bg-card);
+  backdrop-filter: blur(12px);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
   border-bottom-left-radius: 4px;
 }
 
 .cursor {
   animation: blink 1s step-end infinite;
-  color: #ff6b6b;
-}
-
-@keyframes fadeIn {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: translateY(0); }
+  color: var(--love-primary);
+  font-weight: 300;
+  text-shadow: 0 0 8px var(--love-glow);
 }
 
 @keyframes blink {
   50% { opacity: 0; }
 }
 
-.chat-input {
+@keyframes msgIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+/* ── Input ── */
+.chat-input-wrap {
+  padding: 1rem 1.25rem 1.25rem;
+  position: relative;
+  z-index: 10;
+  background: rgba(5, 5, 16, 0.6);
+  backdrop-filter: blur(20px);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.input-container {
   display: flex;
-  gap: 0.75rem;
-  padding: 1rem 1.5rem;
-  background: rgba(0, 0, 0, 0.3);
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  gap: 0.6rem;
+  align-items: center;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  padding: 0.3rem 0.3rem 0.3rem 1rem;
+  transition: border-color 0.3s ease, box-shadow 0.3s ease;
 }
 
-.chat-input input {
+.input-container:focus-within {
+  border-color: rgba(255, 62, 108, 0.3);
+  box-shadow: 0 0 20px var(--love-glow-soft);
+}
+
+.input-container input {
   flex: 1;
-  padding: 0.75rem 1rem;
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  background: rgba(255, 255, 255, 0.08);
-  color: #fff;
-  font-size: 0.95rem;
-  outline: none;
-  transition: border-color 0.2s;
-}
-
-.chat-input input::placeholder {
-  color: rgba(255, 255, 255, 0.35);
-}
-
-.chat-input input:focus {
-  border-color: rgba(255, 107, 107, 0.5);
-}
-
-.chat-input button {
-  padding: 0.75rem 1.5rem;
-  border-radius: 12px;
   border: none;
-  background: linear-gradient(135deg, #ff6b6b, #ee5a24);
-  color: #fff;
-  font-size: 0.95rem;
-  font-weight: 600;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 0.9rem;
+  font-family: var(--font-body);
+  outline: none;
+}
+
+.input-container input::placeholder {
+  color: var(--text-muted);
+}
+
+.send-btn {
+  width: 38px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 11px;
+  border: none;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: all 0.25s ease;
+  background: var(--love-primary);
+  color: #fff;
+  flex-shrink: 0;
+  box-shadow: 0 0 16px var(--love-glow-soft);
 }
 
-.chat-input button:hover:not(:disabled) {
+.send-btn:hover:not(:disabled) {
+  box-shadow: 0 0 24px var(--love-glow);
   transform: scale(1.05);
-  box-shadow: 0 4px 16px rgba(255, 107, 107, 0.4);
 }
 
-.chat-input button:disabled {
-  opacity: 0.5;
+.send-btn:disabled {
+  opacity: 0.3;
   cursor: not-allowed;
+  box-shadow: none;
 }
 </style>
