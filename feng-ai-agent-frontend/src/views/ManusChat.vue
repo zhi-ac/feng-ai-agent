@@ -69,6 +69,7 @@
 
 <script setup>
 import { ref, nextTick, onUnmounted } from 'vue'
+import { getApiBaseUrl } from '../utils/api'
 
 const messages = ref([])
 const inputText = ref('')
@@ -109,7 +110,7 @@ async function sendMessage() {
 
   const params = new URLSearchParams({ message: text })
 
-  eventSource = new EventSource(`/api/ai/manus/chat?${params.toString()}`)
+  eventSource = new EventSource(`${getApiBaseUrl()}/api/ai/manus/chat?${params.toString()}`)
 
   eventSource.onmessage = (event) => {
     const data = event.data

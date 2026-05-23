@@ -64,6 +64,7 @@
 <script setup>
 import { ref, nextTick, onMounted, onUnmounted } from 'vue'
 import { generateChatId } from '../utils/chat'
+import { getApiBaseUrl } from '../utils/api'
 
 const chatId = ref('')
 const messages = ref([])
@@ -109,7 +110,7 @@ async function sendMessage() {
 
   const params = new URLSearchParams({ message: text, chatId: chatId.value })
 
-  eventSource = new EventSource(`/api/ai/love_app/chat/sse?${params.toString()}`)
+  eventSource = new EventSource(`${getApiBaseUrl()}/api/ai/love_app/chat/sse?${params.toString()}`)
 
   eventSource.onmessage = (event) => {
     messages.value[aiMsgIndex].content += event.data

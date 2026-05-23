@@ -1,7 +1,8 @@
 import axios from 'axios'
+import { getApiBaseUrl } from './api'
 
 const request = axios.create({
-  baseURL: '/api',
+  baseURL: getApiBaseUrl() + '/api',
   timeout: 60000,
 })
 
