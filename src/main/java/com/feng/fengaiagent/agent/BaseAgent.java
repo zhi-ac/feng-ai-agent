@@ -1,6 +1,8 @@
 package com.feng.fengaiagent.agent;
 
 import cn.hutool.core.util.StrUtil;
+import com.feng.fengaiagent.agent.context.ContextManager;
+import com.feng.fengaiagent.agent.context.ContextSnapshot;
 import com.feng.fengaiagent.agent.model.AgentState;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
@@ -43,6 +45,9 @@ public abstract class BaseAgent {
 
     // Memory 记忆（需要自主维护会话上下文）
     private List<Message> messageList = new ArrayList<>();
+
+    // 上下文管理器（三级压缩机制）
+    private ContextManager contextManager = new ContextManager();
 
     /**
      * 运行代理
@@ -188,5 +193,30 @@ public abstract class BaseAgent {
      */
     protected void cleanup() {
         // 子类可以重写此方法来清理资源
+    }
+
+    /**
+     * 在调用 LLM 之前触发的钩子方法
+     * 用于执行上下文压缩等操作，防止消息列表无限增长导致超出模型上下文窗口
+     */
+    protected void beforeCallLLM() {
+        if (contextManager == null || !contextManager.isEnabled()) {
+            return;
+        }
+        ContextSnapshot snapshot = new ContextSnapshot(
+                messageList,
+                0,
+                messageList.size(),
+                // 优先使用压缩专用 ChatClient（便宜模型），未设置则回退主 ChatClient
+                contextManager.getCompressorChatClient() != null
+                        ? contextManager.getCompressorChatClient()
+                        : chatClient
+        );
+        List<Message> compressed = contextManager.checkAndCompress(snapshot);
+        if (compressed != messageList) {
+            // 压缩生效，替换消息列表
+            messageList = compressed;
+            log.info("上下文压缩完成，压缩后消息数：{}", messageList.size());
+        }
     }
 }
