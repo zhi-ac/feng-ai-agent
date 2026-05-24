@@ -5,6 +5,7 @@ HELP.md
 mvnw
 mvnw.cmd
 tmp/
+*.zip
 maven-wrapper.properties
 target/
 .mvn/wrapper/maven-wrapper.jar
