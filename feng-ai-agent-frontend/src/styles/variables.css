@@ -24,6 +24,13 @@
   --manus-glow-soft: rgba(0, 229, 255, 0.15);
   --manus-gradient: linear-gradient(135deg, #00e5ff, #18ffff, #84ffff);
 
+  /* ── Reflection Theme ── */
+  --reflection-primary: #a78bfa;
+  --reflection-secondary: #c4b5fd;
+  --reflection-glow: rgba(167, 139, 250, 0.45);
+  --reflection-glow-soft: rgba(167, 139, 250, 0.15);
+  --reflection-gradient: linear-gradient(135deg, #a78bfa, #c4b5fd, #ddd6fe);
+
   /* ── Shared Accent ── */
   --border-subtle: rgba(255, 255, 255, 0.06);
   --border-glow: rgba(255, 255, 255, 0.12);

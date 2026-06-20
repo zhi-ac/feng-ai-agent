@@ -2,12 +2,15 @@ package com.feng.fengaiagent.controller;
 
 import com.feng.fengaiagent.agent.FengManus;
 import com.feng.fengaiagent.app.LoveApp;
+import com.feng.fengaiagent.app.ReflectionApp;
 import jakarta.annotation.Resource;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.http.MediaType;
 import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
@@ -21,6 +24,9 @@ public class AiController {
 
     @Resource
     private LoveApp loveApp;
+
+    @Resource
+    private ReflectionApp reflectionApp;
 
     @Resource
     private ToolCallback[] allTools;
@@ -101,5 +107,23 @@ public class AiController {
     public SseEmitter doChatWithManus(String message) {
         FengManus fengManus = new FengManus(allTools, dashscopeChatModel);
         return fengManus.runStream(message);
+    }
+
+    /**
+     * Mini Reflection Generator
+     * 用户输入一段日记或感受，生成 summary / key_emotion / gentle_next_step 三部分
+     *
+     * @param request 包含用户输入内容
+     * @return 反思结果
+     */
+    @PostMapping("/reflection/generate")
+    public ReflectionApp.ReflectionResult generateReflection(@RequestBody ReflectionRequest request) {
+        return reflectionApp.generate(request.content());
+    }
+
+    /**
+     * 反思请求 DTO
+     */
+    public record ReflectionRequest(String content) {
     }
 }

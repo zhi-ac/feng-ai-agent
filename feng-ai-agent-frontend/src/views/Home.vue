@@ -63,6 +63,27 @@
             </div>
           </div>
         </div>
+
+        <div class="app-card reflection" @click="$router.push('/reflection')">
+          <div class="card-glow"></div>
+          <div class="card-border"></div>
+          <div class="card-content">
+            <div class="card-icon-wrap">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="card-svg">
+                <circle cx="12" cy="12" r="4"/>
+                <path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>
+              </svg>
+            </div>
+            <h2>Mini Reflection</h2>
+            <p>日记反思生成器<br/>总结 · 情绪 · 下一步</p>
+            <div class="card-action">
+              <span>开始生成</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+                <path d="M5 12h14M12 5l7 7-7 7"/>
+              </svg>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -257,6 +278,7 @@ function particleStyle(i) {
 
 .app-card:nth-child(1) { animation-delay: 0.15s; }
 .app-card:nth-child(2) { animation-delay: 0.3s; }
+.app-card:nth-child(3) { animation-delay: 0.45s; }
 
 .card-glow {
   position: absolute;
@@ -296,6 +318,26 @@ function particleStyle(i) {
   border-color: rgba(0, 229, 255, 0.3);
   box-shadow: 0 0 30px var(--manus-glow-soft), inset 0 0 30px var(--manus-glow-soft);
 }
+
+.app-card.reflection .card-glow {
+  background: radial-gradient(ellipse at center, var(--reflection-glow-soft), transparent 70%);
+}
+
+.app-card.reflection:hover .card-border {
+  border-color: rgba(167, 139, 250, 0.3);
+  box-shadow: 0 0 30px var(--reflection-glow-soft), inset 0 0 30px var(--reflection-glow-soft);
+}
+
+.app-card.reflection .card-icon-wrap {
+  box-shadow: 0 0 20px var(--reflection-glow-soft);
+}
+
+.app-card.reflection .card-svg {
+  color: var(--reflection-primary);
+  filter: drop-shadow(0 0 6px var(--reflection-glow));
+}
+
+.app-card.reflection .card-action { color: var(--reflection-primary); }
 
 .card-content {
   position: relative;
