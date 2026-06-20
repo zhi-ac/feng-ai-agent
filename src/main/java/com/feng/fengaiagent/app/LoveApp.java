@@ -1,8 +1,7 @@
 package com.feng.fengaiagent.app;
 
 import com.feng.fengaiagent.advisor.MyLoggerAdvisor;
-import com.feng.fengaiagent.rag.LoveAppRagCustomAdvisorFactory;
-import com.feng.fengaiagent.rag.QueryRewriter;
+import com.feng.fengaiagent.rag.uitls.QueryRewriter;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;

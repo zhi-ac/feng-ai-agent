@@ -1,5 +1,6 @@
 package com.feng.fengaiagent.rag;
 
+import com.feng.fengaiagent.rag.uitls.LoveAppContextualQueryAugmenterFactory;
 import org.springframework.ai.chat.client.advisor.RetrievalAugmentationAdvisor;
 import org.springframework.ai.chat.client.advisor.api.Advisor;
 import org.springframework.ai.rag.retrieval.search.DocumentRetriever;
