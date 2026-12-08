@@ -84,6 +84,27 @@
             </div>
           </div>
         </div>
+
+        <div class="app-card reflection" @click="$router.push('/autofix')">
+          <div class="card-glow"></div>
+          <div class="card-border"></div>
+          <div class="card-content">
+            <div class="card-icon-wrap">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="card-svg">
+                <path d="M14.7 6.3a4 4 0 0 0 5 5l-9.4 9.4a2 2 0 0 1-1 .6l-3.3.7.7-3.3a2 2 0 0 1 .6-1z"/>
+                <path d="M15 4l5 5"/>
+              </svg>
+            </div>
+            <h2>自动排障</h2>
+            <p>领单 · 找原因 · 修复<br/>证据链 · 人工确认</p>
+            <div class="card-action">
+              <span>开始排障</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+                <path d="M5 12h14M12 5l7 7-7 7"/>
+              </svg>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
 

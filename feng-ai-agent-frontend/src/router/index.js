@@ -3,12 +3,14 @@ import Home from '../views/Home.vue'
 import LoveChat from '../views/LoveChat.vue'
 import ManusChat from '../views/ManusChat.vue'
 import Reflection from '../views/Reflection.vue'
+import AutoFix from '../views/AutoFix.vue'
 
 const routes = [
   { path: '/', name: 'Home', component: Home },
   { path: '/love', name: 'LoveChat', component: LoveChat },
   { path: '/manus', name: 'ManusChat', component: ManusChat },
   { path: '/reflection', name: 'Reflection', component: Reflection },
+  { path: '/autofix', name: 'AutoFix', component: AutoFix },
 ]
 
 const router = createRouter({
