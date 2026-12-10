@@ -105,6 +105,27 @@
             </div>
           </div>
         </div>
+
+        <div class="app-card manus" @click="$router.push('/tech-trend')">
+          <div class="card-glow"></div>
+          <div class="card-border"></div>
+          <div class="card-content">
+            <div class="card-icon-wrap">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="card-svg">
+                <path d="M3 17l6-6 4 4 8-8"/>
+                <path d="M15 7h6v6"/>
+              </svg>
+            </div>
+            <h2>技术动向</h2>
+            <p>每日技术简报<br/>一眼看重点 · 点击看全文</p>
+            <div class="card-action">
+              <span>查看今日动向</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+                <path d="M5 12h14M12 5l7 7-7 7"/>
+              </svg>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -141,19 +162,20 @@ function particleStyle(i) {
 
 <style scoped>
 .home {
-  min-height: 100vh;
+  /* 全局 body 是 overflow: hidden，所以内容超过一屏时由主页自己滚动 */
+  height: 100vh;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
   position: relative;
-  overflow: hidden;
+  overflow-y: auto;
+  overflow-x: hidden;
   background: var(--bg-deep);
 }
 
-/* ── Background Grid ── */
+/* ── Background Grid（固定在视口上，页面滚动时背景不动） ── */
 .grid-bg {
-  position: absolute;
+  position: fixed;
   inset: 0;
   background-image:
     linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
@@ -163,7 +185,7 @@ function particleStyle(i) {
 }
 
 .grid-overlay {
-  position: absolute;
+  position: fixed;
   inset: 0;
   background:
     radial-gradient(ellipse 50% 40% at 30% 40%, var(--love-glow-soft), transparent),
@@ -173,7 +195,7 @@ function particleStyle(i) {
 
 /* ── Particles ── */
 .particles {
-  position: absolute;
+  position: fixed;
   inset: 0;
   pointer-events: none;
 }
@@ -193,12 +215,14 @@ function particleStyle(i) {
 }
 
 /* ── Content ── */
+/* 用自动外边距做垂直居中，而不是 justify-content: center：内容超过一屏时，后者会把顶部挤出可滚动范围 */
 .home-content {
   position: relative;
   z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
+  margin: auto 0;
   padding: 2rem;
 }
 
