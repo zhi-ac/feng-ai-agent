@@ -14,9 +14,7 @@ import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.prompt.Prompt;
-import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -27,6 +25,9 @@ import java.util.concurrent.CompletableFuture;
  * <p>
  * 提供状态转换、内存管理和基于步骤的执行循环的基础功能。
  * 子类必须实现step方法。
+ * <p>
+ * 内核不依赖任何界面技术：运行过程中的想法、工具结果、结束、出错都通过
+ * {@link AgentEventListener} 报告，由调用方决定怎么展示（例如转成流式事件推给页面）。
  */
 @Data
 @Slf4j
@@ -74,20 +75,86 @@ public abstract class BaseAgent {
     };
 
     /**
-     * 运行代理
+     * 同步运行代理，阻塞到任务结束。
+     * 过程中的事件同样会发给监听器，整段文字结果作为返回值。
      *
      * @param userPrompt 用户提示词
-     * @return 执行结果
+     * @return 每一步的结果和最后的结论；出错时返回出错说明
+     * @throws IllegalArgumentException 智能体不在空闲状态，或者提示词为空
      */
     public String run(String userPrompt) {
-        // 1、基础校验
+        checkReady(userPrompt);
+        try {
+            return String.join("\n", execute(userPrompt));
+        } catch (Exception e) {
+            // 出错事件已经发给监听器，同步调用方通过返回值拿到出错原因
+            return "执行错误" + e.getMessage();
+        }
+    }
+
+    /**
+     * 异步运行代理，立即返回。过程中的想法和工具结果通过事件监听器报告，
+     * 任务结束时报告结论或出错原因。返回的任务在智能体运行结束时才结束。
+     *
+     * @param userPrompt 用户提示词
+     * @return 任务结束（无论成功还是出错）时完成的任务
+     */
+    public CompletableFuture<Void> runAsync(String userPrompt) {
+        // 使用线程异步处理，避免阻塞调用方
+        return CompletableFuture.runAsync(() -> {
+            try {
+                execute(userPrompt);
+            } catch (IllegalArgumentException e) {
+                // 参数不合法，任务没有开始：把原因告诉监听器
+                fire(new AgentEvent.Fail("错误：" + e.getMessage()));
+            } catch (Exception e) {
+                // 执行循环之外出错：出错事件已经在 execute 里发出，这里不需要再处理
+            }
+        });
+    }
+
+    /**
+     * 请求停止运行。当前这一步执行完后不再继续，结束时按出错报告。
+     * 没有在运行时不做任何事。
+     */
+    public void stop() {
+        if (this.state == AgentState.RUNNING) {
+            this.state = AgentState.ERROR;
+            this.lastError = "运行被中止";
+        }
+    }
+
+    /**
+     * 定义单个步骤
+     *
+     * @return
+     */
+    public abstract String step();
+
+    /**
+     * 运行前的校验
+     *
+     * @throws IllegalArgumentException 智能体不在空闲状态，或者提示词为空
+     */
+    private void checkReady(String userPrompt) {
         if (this.state != AgentState.IDLE) {
-            throw new RuntimeException("Cannot run agent from state: " + this.state);
+            throw new IllegalArgumentException("无法从状态运行代理：" + this.state);
         }
         if (StrUtil.isBlank(userPrompt)) {
-            throw new RuntimeException("Cannot run agent with empty user prompt");
+            throw new IllegalArgumentException("不能使用空提示词运行代理");
         }
-        // 2、执行，更改状态
+    }
+
+    /**
+     * 执行一次完整任务：执行循环、结束处理、清理资源。同步和异步两种运行方式共用这段逻辑。
+     *
+     * @param userPrompt 用户提示词，调用前必须已通过 {@link #checkReady} 校验
+     * @return 每一步的文字结果，最后一项是结论或出错说明
+     * @throws RuntimeException 执行循环之外出错。此时出错事件已经发给监听器
+     */
+    private List<String> execute(String userPrompt) {
+        checkReady(userPrompt);
+        // 执行，更改状态
         this.state = AgentState.RUNNING;
         // 记录消息上下文
         messageList.add(new UserMessage(userPrompt));
@@ -99,10 +166,9 @@ public abstract class BaseAgent {
                 int stepNumber = i + 1;
                 currentStep = stepNumber;
                 log.info("Executing step {}/{}", stepNumber, maxSteps);
-                // 单步执行
+                // 单步执行（过程由 step 内部通过事件报告）
                 String stepResult = step();
-                String result = "Step " + stepNumber + ": " + stepResult;
-                results.add(result);
+                results.add("Step " + stepNumber + ": " + stepResult);
             }
             // 只有步数用完仍在运行，才算达到步数上限；最后一步正常结束的不算
             if (state == AgentState.RUNNING) {
@@ -112,121 +178,24 @@ public abstract class BaseAgent {
             }
             if (state == AgentState.ERROR) {
                 results.add("执行错误：" + lastError);
+                fire(new AgentEvent.Fail("任务执行出错：" + lastError));
             } else {
                 // 结论：模型直接文字回答时用回答本身，否则补一次总结
-                results.add(conclusion());
+                AgentEvent.Finish finish = finishEvent();
+                results.add(finish.summary());
+                fire(finish);
             }
-            return String.join("\n", results);
+            return results;
         } catch (Exception e) {
             state = AgentState.ERROR;
             log.error("error executing agent", e);
-            return "执行错误" + e.getMessage();
+            fire(new AgentEvent.Fail("执行错误：" + e.getMessage()));
+            throw e;
         } finally {
-            // 3、清理资源
+            // 清理资源
             this.cleanup();
         }
     }
-
-    /**
-     * 运行代理（流式输出）：每一步的想法和工具结果通过事件监听器推送，结束时推送结论或出错原因
-     *
-     * @param userPrompt 用户提示词
-     * @return 执行结果
-     */
-    public SseEmitter runStream(String userPrompt) {
-        // 创建一个超时时间较长的 SseEmitter
-        return runStream(userPrompt, new SseEmitter(300000L)); // 5 分钟超时
-    }
-
-    /**
-     * 运行代理（流式输出），使用调用方提供的 SseEmitter。
-     * 调用方可以先设置事件监听器 {@link #setEventListener(AgentEventListener)}，把事件转成流式事件推送。
-     *
-     * @param userPrompt 用户提示词
-     * @param sseEmitter 由调用方创建的流式连接
-     * @return 执行结果
-     */
-    public SseEmitter runStream(String userPrompt, SseEmitter sseEmitter) {
-        // 使用线程异步处理，避免阻塞主线程
-        CompletableFuture.runAsync(() -> {
-            // 1、基础校验
-            try {
-                if (this.state != AgentState.IDLE) {
-                    sseEmitter.send("错误：无法从状态运行代理：" + this.state);
-                    sseEmitter.complete();
-                    return;
-                }
-                if (StrUtil.isBlank(userPrompt)) {
-                    sseEmitter.send("错误：不能使用空提示词运行代理");
-                    sseEmitter.complete();
-                    return;
-                }
-            } catch (Exception e) {
-                sseEmitter.completeWithError(e);
-            }
-            // 2、执行，更改状态
-            this.state = AgentState.RUNNING;
-            // 记录消息上下文
-            messageList.add(new UserMessage(userPrompt));
-            try {
-                // 执行循环（出错时立即停止，不再继续后续步骤）
-                for (int i = 0; i < maxSteps && state == AgentState.RUNNING; i++) {
-                    int stepNumber = i + 1;
-                    currentStep = stepNumber;
-                    log.info("Executing step {}/{}", stepNumber, maxSteps);
-                    // 单步执行（过程由 step 内部通过事件报告）
-                    step();
-                }
-                // 只有步数用完仍在运行，才算达到步数上限；最后一步正常结束的不算
-                if (state == AgentState.RUNNING) {
-                    state = AgentState.FINISHED;
-                    finishReason = FinishReason.MAX_STEPS;
-                }
-                if (state == AgentState.ERROR) {
-                    fire(new AgentEvent.Fail("任务执行出错：" + lastError));
-                } else {
-                    fire(finishEvent());
-                }
-                // 正常完成
-                sseEmitter.complete();
-            } catch (Exception e) {
-                state = AgentState.ERROR;
-                log.error("error executing agent", e);
-                try {
-                    sseEmitter.send("执行错误：" + e.getMessage());
-                    sseEmitter.complete();
-                } catch (IOException ex) {
-                    sseEmitter.completeWithError(ex);
-                }
-            } finally {
-                // 3、清理资源
-                this.cleanup();
-            }
-        });
-
-        // 设置超时回调
-        sseEmitter.onTimeout(() -> {
-            this.state = AgentState.ERROR;
-            this.cleanup();
-            log.warn("SSE connection timeout");
-        });
-        // 设置完成回调
-        sseEmitter.onCompletion(() -> {
-            if (this.state == AgentState.RUNNING) {
-                this.state = AgentState.FINISHED;
-            }
-            this.cleanup();
-            log.info("SSE connection completed");
-        });
-        return sseEmitter;
-    }
-
-    /**
-     * 定义单个步骤
-     *
-     * @return
-     */
-    public abstract String step();
 
     /**
      * 清理资源
@@ -264,13 +233,6 @@ public abstract class BaseAgent {
             log.error("生成最终结论失败", e);
             return new AgentEvent.Finish("任务已执行完毕，但结论生成失败：" + e.getMessage(), reason, true, files, currentStep);
         }
-    }
-
-    /**
-     * 同步运行时的结论文本，逻辑与 {@link #finishEvent()} 一致
-     */
-    private String conclusion() {
-        return finishEvent().summary();
     }
 
     /**

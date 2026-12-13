@@ -30,7 +30,7 @@ public sealed interface AgentEvent permits AgentEvent.Thought, AgentEvent.Tool, 
      * 任务结束
      *
      * @param summary       最终结论
-     * @param reason        结束原因：answer（模型直接文字回答）、terminate（调用了终止工具）、maxSteps（达到步数上限）
+     * @param reason        结束原因：answer（模型直接文字回答）、terminate（调用了终止工具）、max_steps（达到步数上限）
      * @param summaryFailed 结论是否生成失败
      * @param artifacts     本次任务产生的全部文件
      * @param steps         实际执行的步数
