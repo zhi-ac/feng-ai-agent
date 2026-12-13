@@ -43,9 +43,13 @@ public class ToolCallAgent extends ReActAgent {
     // 禁用 Spring AI 内置的工具调用机制，自己维护选项和消息上下文
     private final ChatOptions chatOptions;
 
-    public ToolCallAgent(ToolCallback[] availableTools) {
+    // 把工具返回整理成给用户看的说明
+    private final ToolResultFormatter resultFormatter;
+
+    public ToolCallAgent(ToolCallback[] availableTools, ToolResultFormatter resultFormatter) {
         super();
         this.availableTools = availableTools;
+        this.resultFormatter = resultFormatter;
         this.toolCallingManager = ToolCallingManager.builder().build();
         // 禁用 Spring AI 内置的工具调用机制，自己维护选项和消息上下文
         this.chatOptions = DashScopeChatOptions.builder()
@@ -138,7 +142,7 @@ public class ToolCallAgent extends ReActAgent {
         for (int i = 0; i < responses.size(); i++) {
             ToolResponseMessage.ToolResponse response = responses.get(i);
             String arguments = i < toolCallList.size() ? toolCallList.get(i).arguments() : "";
-            ToolResultFormatter.ToolResult formatted = ToolResultFormatter.format(response.name(), arguments, response.responseData());
+            ToolResultFormatter.ToolResult formatted = resultFormatter.format(response.name(), arguments, response.responseData());
             // 把归一化后的结果作为事件报告给监听器
             fire(new AgentEvent.Tool(response.name(), formatted.label(), formatted.success(),
                     formatted.summary(), formatted.detail(), formatted.artifacts()));

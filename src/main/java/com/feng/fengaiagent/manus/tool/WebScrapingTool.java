@@ -6,10 +6,15 @@ import org.jsoup.nodes.Document;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 
+import java.util.List;
+
 /**
  * 网页抓取工具（只返回网页的正文文字）
  */
-public class WebScrapingTool {
+public class WebScrapingTool implements ToolResultPresenter {
+
+    // 抓取失败时返回给模型的信息开头，present 里按它判断是否失败
+    private static final String ERROR_PREFIX = "Error scraping web page: ";
 
     // 正文最长保留的字符数，避免整页内容占用过多模型上下文
     private static final int MAX_TEXT_CHARS = 20000;
@@ -22,8 +27,19 @@ public class WebScrapingTool {
             Document document = Jsoup.connect(url).timeout(TIMEOUT_MILLIS).get();
             return toText(document);
         } catch (Exception e) {
-            return "Error scraping web page: " + e.getMessage();
+            return ERROR_PREFIX + e.getMessage();
         }
+    }
+
+    @Override
+    public ToolResultFormatter.ToolResult present(String tool, String arguments, String response) {
+        String url = ToolResultPresenter.argument(arguments, "url");
+        if (response.startsWith("Error scraping")) {
+            return new ToolResultFormatter.ToolResult("网页抓取", false, "抓取网页「" + url + "」失败",
+                    ToolResultPresenter.truncate(response), List.of());
+        }
+        return new ToolResultFormatter.ToolResult("网页抓取", true,
+                "已抓取网页「" + url + "」的正文，共 " + response.length() + " 字", ToolResultPresenter.truncate(response), List.of());
     }
 
     /**

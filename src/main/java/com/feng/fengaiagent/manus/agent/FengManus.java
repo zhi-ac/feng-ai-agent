@@ -2,6 +2,7 @@ package com.feng.fengaiagent.manus.agent;
 
 import com.alibaba.cloud.ai.dashscope.chat.DashScopeChatOptions;
 import com.feng.fengaiagent.advisor.MyLoggerAdvisor;
+import com.feng.fengaiagent.manus.tool.ToolResultFormatter;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.tool.ToolCallback;
@@ -18,8 +19,8 @@ import org.springframework.stereotype.Component;
 @Scope("prototype")
 public class FengManus extends ToolCallAgent {
 
-    public FengManus(ToolCallback[] allTools, ChatModel dashscopeChatModel) {
-        super(allTools);
+    public FengManus(ToolCallback[] allTools, ChatModel dashscopeChatModel, ToolResultFormatter resultFormatter) {
+        super(allTools, resultFormatter);
         this.setName("FengManus");
         // 你是 FengManus，一个全能的 AI 助手，旨在解决用户提出的任何任务。你拥有多种工具可供调用，能够高效地完成复杂的请求
         String SYSTEM_PROMPT = """

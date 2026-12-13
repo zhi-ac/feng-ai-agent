@@ -15,10 +15,13 @@ import java.util.stream.Collectors;
 /**
  * 网页搜索工具
  */
-public class WebSearchTool {
+public class WebSearchTool implements ToolResultPresenter {
 
     // SearchAPI 的搜索接口地址
     private static final String SEARCH_API_URL = "https://www.searchapi.io/api/v1/search";
+
+    // 搜索失败时返回给模型的信息开头，present 里按它判断是否失败
+    private static final String ERROR_PREFIX = "Error searching Baidu: ";
 
     private final String apiKey;
 
@@ -47,7 +50,25 @@ public class WebSearchTool {
             }).collect(Collectors.joining(","));
             return result;
         } catch (Exception e) {
-            return "Error searching Baidu: " + e.getMessage();
+            return ERROR_PREFIX + e.getMessage();
         }
+    }
+
+    @Override
+    public ToolResultFormatter.ToolResult present(String tool, String arguments, String response) {
+        String query = ToolResultPresenter.argument(arguments, "query");
+        if (response.startsWith("Error searching")) {
+            return new ToolResultFormatter.ToolResult("网页搜索", false, "搜索「" + query + "」失败",
+                    ToolResultPresenter.truncate(response), List.of());
+        }
+        int count = -1;
+        try {
+            // 工具把前 5 条结果逐个转成 JSON 后用逗号拼接，补上方括号即可按数组解析
+            count = JSONUtil.parseArray("[" + response + "]").size();
+        } catch (Exception ignored) {
+            // 解析不出条数时不显示条数
+        }
+        String summary = "已搜索「" + query + "」" + (count >= 0 ? "，找到 " + count + " 条结果" : "");
+        return new ToolResultFormatter.ToolResult("网页搜索", true, summary, ToolResultPresenter.truncate(response), List.of());
     }
 }

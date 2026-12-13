@@ -1,7 +1,6 @@
 package com.feng.fengaiagent.manus.tool;
 
 import cn.hutool.core.io.FileUtil;
-import com.feng.fengaiagent.constant.FileConstant;
 import com.itextpdf.kernel.font.PdfFont;
 import com.itextpdf.kernel.font.PdfFontFactory;
 import com.itextpdf.kernel.pdf.PdfDocument;
@@ -12,17 +11,30 @@ import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 
 import java.io.IOException;
+import java.util.List;
 
 /**
  * PDF 生成工具
  */
-public class PDFGenerationTool {
+public class PDFGenerationTool implements ToolResultPresenter {
+
+    // 生成成功时返回给模型的信息开头，present 里按它判断是否成功
+    private static final String GENERATED_PREFIX = "PDF generated successfully to: ";
+
+    private final String tmpDir;
+
+    /**
+     * @param tmpDir 临时目录，PDF 保存在它下面的 pdf 子目录
+     */
+    public PDFGenerationTool(String tmpDir) {
+        this.tmpDir = tmpDir;
+    }
 
     @Tool(description = "Generate a PDF file with given content", returnDirect = false)
     public String generatePDF(
             @ToolParam(description = "Name of the file to save the generated PDF") String fileName,
             @ToolParam(description = "Content to be included in the PDF") String content) {
-        String fileDir = FileConstant.FILE_SAVE_DIR + "/pdf";
+        String fileDir = tmpDir + "/pdf";
         String filePath = fileDir + "/" + fileName;
         try {
             // 创建目录
@@ -49,9 +61,14 @@ public class PDFGenerationTool {
                 // 添加段落并关闭文档
                 document.add(paragraph);
             }
-            return "PDF generated successfully to: " + filePath;
+            return GENERATED_PREFIX + filePath;
         } catch (IOException e) {
             return "Error generating PDF: " + e.getMessage();
         }
+    }
+
+    @Override
+    public ToolResultFormatter.ToolResult present(String tool, String arguments, String response) {
+        return ToolResultPresenter.savedFile(response, GENERATED_PREFIX, tmpDir, "生成 PDF", "已生成 PDF");
     }
 }

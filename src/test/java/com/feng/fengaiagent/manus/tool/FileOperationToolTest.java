@@ -1,26 +1,38 @@
 package com.feng.fengaiagent.manus.tool;
 
-import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
+import org.junit.jupiter.api.io.TempDir;
 
-@SpringBootTest
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 class FileOperationToolTest {
 
-    @Test
-    void readFile() {
-        FileOperationTool fileOperationTool = new FileOperationTool();
-        String fileName = "风风儿.txt";
-        String result = fileOperationTool.readFile(fileName);
-        Assertions.assertNotNull(result);
-    }
+    @TempDir
+    Path tempDir;
 
     @Test
     void writeFile() {
-        FileOperationTool fileOperationTool = new FileOperationTool();
+        FileOperationTool fileOperationTool = new FileOperationTool(tempDir.toString());
         String fileName = "风风儿.txt";
         String content = "https://www.baidu.com 程序员编程学习交流";
         String result = fileOperationTool.writeFile(fileName, content);
-        Assertions.assertNotNull(result);
+        assertTrue(result.startsWith("File written successfully to: "));
+        assertTrue(Files.exists(tempDir.resolve("file").resolve(fileName)));
+    }
+
+    @Test
+    void readFile() {
+        FileOperationTool fileOperationTool = new FileOperationTool(tempDir.toString());
+        String fileName = "风风儿.txt";
+        String content = "https://www.baidu.com 程序员编程学习交流";
+        fileOperationTool.writeFile(fileName, content);
+        // 写入的内容能原样读回来
+        assertEquals(content, fileOperationTool.readFile(fileName));
+        // 读取不存在的文件：返回出错说明，不抛异常
+        assertTrue(fileOperationTool.readFile("不存在的文件.txt").startsWith("Error reading file"));
     }
 }
