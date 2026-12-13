@@ -163,24 +163,27 @@ src/main/java/com/feng/fengaiagent/autofix/      后端代码
   config/AutoFixDataBootstrap.java              启动时初始化模拟数据
   controller/AutoFixController.java             接口
   mock/MockDataInitializer.java                 初始数据
-  mock/MockLogService.java                      模拟日志服务，提取码会过期
-  mock/MockTicketSystem.java                    模拟工单系统
-  mock/RunIds.java                             运行编号生成
-  mock/TicketQueue.java                         队列表（JSON 文件，带文件锁）
+  mock/MockLogService.java                      日志平台接口（port/LogPlatform）的模拟实现，提取码会过期
+  mock/MockTicketSystem.java                    工单系统接口（port/TicketSystem）的模拟实现
+  mock/RunIds.java                              运行编号生成
   model/Evidence.java                           依据
   model/FixStage.java                           七个阶段
   model/FixTicket.java                          单子
   model/HistoryEvent.java                       操作记录
   model/LogDownloadResult.java                  下载日志的结果
+  model/LogEntry.java                           一次日志签发的记录
   model/TicketStatus.java                       单子状态
+  port/LogPlatform.java                         日志平台接口：签发提取码、下载日志、查询最近的日志
+  port/TicketSystem.java                        工单系统接口：拉取新单子
   scenario/ScenarioRunResult.java               运行结果
   scenario/ScenarioRunner.java                 编译并运行示例程序
   scenario/ScreenshotGenerator.java            生成结果截图
   service/CodeFixService.java                  打补丁、改动限制、提交
   service/EvidenceValidator.java               核对依据
-  service/LogCollectService.java              下载日志，过期时重新操作
-  service/TicketClaimService.java             领单、防抢、兜底取单
+  service/LogCollectService.java              下载日志，过期时重新操作（依赖 port/LogPlatform）
+  service/TicketClaimService.java             领单、防抢、兜底取单（依赖 port/TicketSystem）
   service/VerifyService.java                   验证、人工确认、流转
+  store/TicketQueue.java                        队列表（JSON 文件，带文件锁）
 
 src/main/resources/autofix/scenario/coupon/     示例程序
   README.md                                     业务规则和运行方式
@@ -192,9 +195,9 @@ src/main/resources/autofix/scenario/coupon/     示例程序
 src/test/java/com/feng/fengaiagent/autofix/     测试
   mock/MockDataInitializerTest.java
   mock/MockLogServiceTest.java
-  mock/TicketQueueTest.java
   scenario/ScenarioRunnerTest.java
   service/AutoFixFlowTest.java
+  store/TicketQueueTest.java
 
 feng-ai-agent-frontend/src/views/AutoFix.vue     前端页面
 ```

@@ -3,7 +3,7 @@
 > 把三个业务模块（AI 超级智能体、自动排障、技术动向）的代码按业务归包，并让智能体内核不再依赖 Web 层。所有对外接口、请求参数和流式事件保持不变，前端不用改。
 
 - 日期：2026-12-13
-- 状态：方案，待用户确认后实施。目前没有改动任何代码，没有运行编译或测试
+- 状态：已实施。2026-12-13 在分支 `refactor/package-by-feature` 上按第 9 节的 8 个步骤完成，每一步单独提交；编译、离线测试和应用上下文启动检查都通过。页面上的手测还没有做（见第 13 节）
 - 依据：对 `src/main/java` 全部包的 import 关系、各 Controller、配置文件和前端接口调用的阅读，以及三份设计文档
 
 ---
@@ -324,3 +324,49 @@ JAVA_HOME=F:/install/java/JDK-21 mvn -o test -Dtest='测试类名,用逗号分�
 | 开闭原则 | Open-Closed Principle | 新增功能时，增加新代码即可，不修改已有代码 |
 | 原型作用域 | Prototype Scope | Spring 每次索取都新建一个对象，而不是共用一个 |
 | 事件监听器 | Event Listener | 事情发生时被通知的对象 |
+
+---
+
+## 13. 实施记录（2026-12-13）
+
+分支 `refactor/package-by-feature`，每个步骤一次提交，可以单独回退：
+
+| 提交 | 对应步骤 |
+|---|---|
+| `docs: 新增代码架构重构技术方案` | 方案文档 |
+| `refactor(manus): 超级智能体按业务归包到 manus，新增 ManusController` | 第 2 步 |
+| `refactor(loveapp): 恋爱大师与反思生成器按业务归包到 loveapp，拆分 Controller` | 第 3 步 |
+| `refactor(manus): 智能体内核不再依赖 Web 层` | 第 4 步 |
+| `refactor(manus): 工具自带结果说明，工具改为在配置类里创建` | 第 5 步 |
+| `refactor: 统一应用目录，新增 shared/AppPaths` | 第 6 步 |
+| `refactor(autofix): 引入接口层，业务代码不再直接依赖模拟系统` | 第 7 步 |
+| 文档同步 | 第 8 步 |
+
+第 1 步只是新建分支，没有单独提交。
+
+### 13.1 验证结果
+
+| 检查 | 结果 |
+|---|---|
+| 编译 | 通过 |
+| 超级智能体的离线测试（`BaseAgentRunTest` 8 个、`ToolResultFormatterTest` 9 个、`ManusFileControllerTest` 3 个、`ManusControllerTest` 1 个、工具类测试 4 个） | 25 个全部通过 |
+| 技术动向的离线测试（本次运行了 `DigestServiceTest`、`DigestValidatorTest`、`TopicStoreTest`、`CandidateCollectorTest`、`InfoQSourceTest`、`OpenAiSourceTest` 六个类） | 54 个全部通过 |
+| 自动排障的五个测试类 | 41 个全部通过 |
+| 应用上下文能否启动（`FengAiAgentApplicationTests`） | 通过。第 6 步和第 7 步各跑了一次，因为这两步改了 Spring 的装配方式 |
+| `manus/agent/` 下是否还有对 Spring Web 的引用 | 没有 |
+| 页面手测（第 9 节每一步的手测项） | 还没有做，需要重启后端后在页面上验证 |
+
+### 13.2 和方案不一样的地方
+
+| # | 方案里的说法 | 实际做法 | 原因 |
+|---|---|---|---|
+| 1 | `ToolResultPresenter` 只有一个方法 `present(参数, 原始返回)` | 方法有三个参数，多一个工具方法名 | `FileOperationTool` 一个类里有读取和写入两个工具方法，判断方式不同，需要知道是哪一个 |
+| 2 | 内核只有 `run` 和 `runAsync` 两种运行方式 | 多加了一个 `stop()` 方法，请求停止运行 | 原来的实现在连接超时或断开时会把智能体的状态改掉，让它停下。内核不认识连接后，需要由控制器调用 `stop()` 来保留这个行为，否则用户关掉页面后智能体还会继续调用模型 |
+| 3 | `run(String)` 不变 | 行为不变，但参数不合法时抛出的异常文字从英文改成了中文，异常类型改为 `IllegalArgumentException` | 出错文字要原样通过 `fail` 事件显示在页面上。没有代码依赖原来的英文文字 |
+| 4 | 工具类的单元测试改用临时目录 | 同时去掉了 `FileOperationToolTest`、`PDFGenerationToolTest` 上的 `@SpringBootTest` | 这两个测试不使用任何 Spring 管理的对象，启动整个应用没有意义。`FileOperationToolTest` 改成写入后再读回并比较内容，`PDFGenerationToolTest` 改为断言生成成功 |
+| 5 | 第 5 步的 Spring AI 方法需要编译时确认 | `ToolCallbacks.from(工具对象)` 和 `getToolDefinition().name()` 在当前版本都存在 | 不需要在接口里增加返回工具名的方法 |
+| 6 | 没有提到 `mock/RunIds` | 保留在 mock 包 | 它是生成运行编号的工具类，不是外部系统的模拟，这次没有移动 |
+
+### 13.3 重启后端之前要做的事
+
+移动和删除类之后，`target/classes` 里还留着旧包的 class 文件。旧类和新类同时存在时，Spring 会因为两个同名的 Bean 启动失败。实施过程中已经执行过 `mvn clean`；如果之后在开发工具里启动失败并提示 Bean 重名，先执行一次重新构建（Build → Rebuild Project）或 `mvn clean`。

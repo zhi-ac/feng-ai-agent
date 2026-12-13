@@ -49,7 +49,7 @@
 | `finish` | 任务结束 | `summary`（结论）、`reason`、`summaryFailed`、`artifacts`、`steps` |
 | `fail` | 运行出错，任务没有完成 | `message` |
 
-`reason` 有三种：`answer`（模型直接文字回答）、`terminate`（调用了终止工具）、`maxSteps`（达到步数上限）。
+`reason` 有三种：`answer`（模型直接文字回答）、`terminate`（调用了终止工具）、`max_steps`（达到步数上限）。
 
 出错事件不用 `error` 这个名字：浏览器自带的流式连接会把连接异常也派发成 `error` 事件，用同一个名字会分不清是后端报错还是连接断开。
 
@@ -59,6 +59,7 @@
 - 控制器把事件转成带类型的流式事件推送。
 - `ToolCallAgent` 在思考阶段报告想法，在行动阶段报告归一化后的工具结果。
 - `BaseAgent` 在循环结束后推送 `finish` 或 `fail`。
+- 2026-12-13 架构重构后（见 `docs/refactor/design.md`），内核彻底不依赖 Web 层：`BaseAgent` 只提供同步的 `run` 和异步的 `runAsync`，不认识 `SseEmitter`。流式连接的创建、发送、超时处理都在 `ManusController`，四种事件名也写死在那里，给内核的类改名不会影响前端。
 
 ### 3.3 最终答案合成
 
@@ -77,7 +78,7 @@
 
 ### 3.5 工具结果归一化
 
-`ToolResultFormatter` 按工具方法名整理结果：
+每个工具类实现接口 `ToolResultPresenter`，自己判断返回是否成功、生成中文说明；`ToolResultFormatter` 按工具方法名把结果分发给对应的工具。整理后的结果如下：
 
 | 工具 | 中文名称 | 一句说明 | 产物 |
 |---|---|---|---|
@@ -128,18 +129,21 @@
 
 | 文件 | 改动 |
 |---|---|
-| `agent/event/AgentEvent.java` | 新增，事件定义 |
-| `agent/event/AgentEventListener.java` | 新增，事件监听器 |
-| `agent/ToolResultFormatter.java` | 新增，工具结果归一化 |
-| `controller/ManusFileController.java` | 新增，文件下载接口 |
-| `agent/BaseAgent.java` | 事件监听器、结束原因、出错记录、结论合成、流式运行改为推送事件、步数上限提示修正 |
-| `agent/ReActAgent.java` | 思考出错时停止；执行异常时状态改为出错 |
-| `agent/ToolCallAgent.java` | 报告想法和工具结果；模型直接回答时结束任务；调用模型出错时状态改为出错 |
-| `agent/FengManus.java` | 加原型作用域 |
-| `controller/AiController.java` | 每次请求获取新智能体；事件转成带类型的流式事件 |
-| `tools/WebScrapingTool.java` | 改为正文提取 |
+| `manus/agent/event/AgentEvent.java` | 新增，事件定义 |
+| `manus/agent/event/AgentEventListener.java` | 新增，事件监听器 |
+| `manus/tool/ToolResultFormatter.java` | 新增，工具结果归一化（重构后改为按工具名分发） |
+| `manus/tool/ToolResultPresenter.java` | 重构时新增，工具自带结果说明的接口 |
+| `manus/web/ManusController.java` | 每次请求获取新智能体；把内核事件转成带类型的流式事件（原 `controller/AiController.java`，已删除） |
+| `manus/web/ManusFileController.java` | 新增，文件下载接口 |
+| `manus/agent/BaseAgent.java` | 事件监听器、结束原因、出错记录、结论合成、异步运行 `runAsync`、请求停止 `stop`、步数上限提示修正 |
+| `manus/agent/ReActAgent.java` | 思考出错时停止；执行异常时状态改为出错 |
+| `manus/agent/ToolCallAgent.java` | 报告想法和工具结果；模型直接回答时结束任务；调用模型出错时状态改为出错 |
+| `manus/agent/FengManus.java` | 加原型作用域 |
+| `manus/tool/WebScrapingTool.java` | 改为正文提取 |
 | `frontend/src/views/ManusChat.vue` | 按事件类型渲染四种卡片；去掉把内容当网页代码解析的写法；产物下载 |
-| 测试 | 新增 `ToolResultFormatterTest`（8 个）、`ManusFileControllerTest`（3 个）；`WebScrapingToolTest` 增加 2 个离线用例 |
+| 测试 | `ToolResultFormatterTest`（9 个）、`ManusFileControllerTest`（3 个）、`ManusControllerTest`（1 个）、内核离线测试 `BaseAgentRunTest`（8 个）；`WebScrapingToolTest` 增加 2 个离线用例 |
+
+路径为 2026-12-13 架构重构后的位置，模块内的类都归到了 `manus` 包下。
 
 ---
 

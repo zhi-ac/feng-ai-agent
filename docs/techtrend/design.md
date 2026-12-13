@@ -547,7 +547,7 @@ HN 细节：`created_at_i` 是 Unix 秒；`url` 为空的 Ask HN 纯讨论帖不
 - `DigestValidator`：`TAGS` 常量删除，白名单改构造传参，其余校验规则不动。
 - `Digest`：加 `topics` 快照字段（旧文件读出 null，前端按默认名兜底）。
 - `DigestService`：注入 `TopicStore`，生成开始时取一次主题快照（生成期间改主题不影响本次）。
-- `TechTrendConfig`：`topicStore` Bean 读 `app.data-dir`（默认 `${user.dir}/data`）。
+- `TechTrendConfig`：`topicStore` Bean 读 `app.data-dir`（默认 `${user.dir}/data`）。架构重构后改为从 `shared/AppPaths` 的 `dataDir()` 读取，配置项不变。
 - `TechTrendController`：`GET /topics` 返回 `{topics, presets}`；`PUT /topics` 整体替换；`TopicsInvalidException` 单独处理为 400。
 - `application.yml`：加 `app.data-dir`；`.gitignore` 加 `data/`。
 - `TechTrend.vue`：页头"主题设置"按钮 + 弹窗（chip 增删、点名字展开归属说明、推荐主题一键加入带说明、前端预校验）；meta 行和空简报文案显示主题；快照与配置不一致时琥珀提示条；保存失败不关窗、错误显示在弹窗内。样式复用页面主题变量。
@@ -591,6 +591,6 @@ HN 细节：`created_at_i` 是 Unix 秒；`url` 为空的 Ask HN 纯讨论帖不
 
 - 新增配置项 `app.data-dir`，默认 `${user.dir}/data`（与 tmp 平级，本地开发零配置）。上线指向持久化卷，如 `/var/lib/feng-ai-agent`。
 - `.gitignore` 加 `data/`：本机数据同样不入库，但目录语义是"持久数据"，与 tmp 区分。
-- 只影响 techtrend；`FileConstant` 及其他模块（PDF、下载、autofix）一律不动。
+- 只影响 techtrend；`FileConstant` 及其他模块（PDF、下载、autofix）一律不动。（后续更新：同日的架构重构已用 `shared/AppPaths` 取代 `FileConstant`，临时目录也改为可配置的 `app.tmp-dir`，默认值不变。见 `docs/refactor/design.md`。）
 - 写入用"临时文件 + 原子替换"（`Files.move` with `ATOMIC_MOVE`），避免写一半掉电得到坏 JSON；读失败时报错而不是静默用默认，防止用户设置被悄悄覆盖。
 - **上线注意（已知限制）**：容器部署必须把 `app.data-dir` 挂到持久化卷，否则重建容器会丢设置。这一条要写进部署说明；若将来上多实例，文件方案不适用，届时改存库。
