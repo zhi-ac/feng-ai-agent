@@ -1,4 +1,4 @@
-package com.feng.fengaiagent.rag;
+package com.feng.fengaiagent.loveapp.rag;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.document.Document;

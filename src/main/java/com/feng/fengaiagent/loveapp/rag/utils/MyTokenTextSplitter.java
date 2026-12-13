@@ -1,4 +1,4 @@
-package com.feng.fengaiagent.rag.uitls;
+package com.feng.fengaiagent.loveapp.rag.utils;
 
 import org.springframework.ai.document.Document;
 import org.springframework.ai.transformer.splitter.TokenTextSplitter;

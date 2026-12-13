@@ -1,13 +1,10 @@
-package com.feng.fengaiagent.controller;
+package com.feng.fengaiagent.loveapp.web;
 
-import com.feng.fengaiagent.app.LoveApp;
-import com.feng.fengaiagent.app.ReflectionApp;
+import com.feng.fengaiagent.loveapp.LoveApp;
 import jakarta.annotation.Resource;
 import org.springframework.http.MediaType;
 import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
@@ -15,15 +12,15 @@ import reactor.core.publisher.Flux;
 
 import java.io.IOException;
 
+/**
+ * AI 恋爱大师的接口
+ */
 @RestController
-@RequestMapping("/ai")
-public class AiController {
+@RequestMapping("/ai/love_app")
+public class LoveAppController {
 
     @Resource
     private LoveApp loveApp;
-
-    @Resource
-    private ReflectionApp reflectionApp;
 
     /**
      * 同步调用 AI 恋爱大师应用
@@ -32,7 +29,7 @@ public class AiController {
      * @param chatId
      * @return
      */
-    @GetMapping("/love_app/chat/sync")
+    @GetMapping("/chat/sync")
     public String doChatWithLoveAppSync(String message, String chatId) {
         return loveApp.doChat(message, chatId);
     }
@@ -44,7 +41,7 @@ public class AiController {
      * @param chatId
      * @return
      */
-    @GetMapping(value = "/love_app/chat/sse", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    @GetMapping(value = "/chat/sse", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public Flux<String> doChatWithLoveAppSSE(String message, String chatId) {
         return loveApp.doChatByStream(message, chatId);
     }
@@ -56,7 +53,7 @@ public class AiController {
      * @param chatId
      * @return
      */
-    @GetMapping(value = "/love_app/chat/server_sent_event")
+    @GetMapping(value = "/chat/server_sent_event")
     public Flux<ServerSentEvent<String>> doChatWithLoveAppServerSentEvent(String message, String chatId) {
         return loveApp.doChatByStream(message, chatId)
                 .map(chunk -> ServerSentEvent.<String>builder()
@@ -71,7 +68,7 @@ public class AiController {
      * @param chatId
      * @return
      */
-    @GetMapping(value = "/love_app/chat/sse_emitter")
+    @GetMapping(value = "/chat/sse_emitter")
     public SseEmitter doChatWithLoveAppServerSseEmitter(String message, String chatId) {
         // 创建一个超时时间较长的 SseEmitter
         SseEmitter sseEmitter = new SseEmitter(180000L); // 3 分钟超时
@@ -86,23 +83,5 @@ public class AiController {
                 }, sseEmitter::completeWithError, sseEmitter::complete);
         // 返回
         return sseEmitter;
-    }
-
-    /**
-     * Mini Reflection Generator
-     * 用户输入一段日记或感受，生成 summary / key_emotion / gentle_next_step 三部分
-     *
-     * @param request 包含用户输入内容
-     * @return 反思结果
-     */
-    @PostMapping("/reflection/generate")
-    public ReflectionApp.ReflectionResult generateReflection(@RequestBody ReflectionRequest request) {
-        return reflectionApp.generate(request.content());
-    }
-
-    /**
-     * 反思请求 DTO
-     */
-    public record ReflectionRequest(String content) {
     }
 }

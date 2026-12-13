@@ -1,4 +1,4 @@
-package com.feng.fengaiagent.app;
+package com.feng.fengaiagent.loveapp;
 
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Assertions;

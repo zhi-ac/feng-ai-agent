@@ -1,4 +1,4 @@
-package com.feng.fengaiagent.rag.uitls;
+package com.feng.fengaiagent.loveapp.rag.utils;
 
 import jakarta.annotation.Resource;
 import org.springframework.ai.chat.model.ChatModel;

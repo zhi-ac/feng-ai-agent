@@ -1,4 +1,4 @@
-package com.feng.fengaiagent.rag;
+package com.feng.fengaiagent.loveapp.rag;
 
 import com.alibaba.cloud.ai.dashscope.api.DashScopeApi;
 import com.alibaba.cloud.ai.dashscope.rag.DashScopeDocumentRetriever;

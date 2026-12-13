@@ -1,7 +1,7 @@
-package com.feng.fengaiagent.rag;
+package com.feng.fengaiagent.loveapp.rag;
 
-import com.feng.fengaiagent.rag.uitls.MyKeywordEnricher;
-import com.feng.fengaiagent.rag.uitls.MyTokenTextSplitter;
+import com.feng.fengaiagent.loveapp.rag.utils.MyKeywordEnricher;
+import com.feng.fengaiagent.loveapp.rag.utils.MyTokenTextSplitter;
 import jakarta.annotation.Resource;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.embedding.EmbeddingModel;
