@@ -1,4 +1,4 @@
-package com.feng.fengaiagent.autofix.mock;
+package com.feng.fengaiagent.autofix.store;
 
 import com.feng.fengaiagent.autofix.model.FixStage;
 import com.feng.fengaiagent.autofix.model.FixTicket;

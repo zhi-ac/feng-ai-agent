@@ -3,8 +3,8 @@ package com.feng.fengaiagent.autofix.service;
 import com.feng.fengaiagent.autofix.model.FixStage;
 import com.feng.fengaiagent.autofix.model.FixTicket;
 import com.feng.fengaiagent.autofix.model.LogDownloadResult;
-import com.feng.fengaiagent.autofix.mock.MockLogService;
-import com.feng.fengaiagent.autofix.mock.TicketQueue;
+import com.feng.fengaiagent.autofix.port.LogPlatform;
+import com.feng.fengaiagent.autofix.store.TicketQueue;
 import com.feng.fengaiagent.autofix.scenario.ScenarioRunResult;
 import com.feng.fengaiagent.autofix.scenario.ScenarioRunner;
 import lombok.extern.slf4j.Slf4j;
@@ -18,10 +18,10 @@ import lombok.extern.slf4j.Slf4j;
 public class LogCollectService {
 
     private final TicketQueue queue;
-    private final MockLogService logService;
+    private final LogPlatform logService;
     private final ScenarioRunner scenarioRunner;
 
-    public LogCollectService(TicketQueue queue, MockLogService logService, ScenarioRunner scenarioRunner) {
+    public LogCollectService(TicketQueue queue, LogPlatform logService, ScenarioRunner scenarioRunner) {
         this.queue = queue;
         this.logService = logService;
         this.scenarioRunner = scenarioRunner;
@@ -63,7 +63,7 @@ public class LogCollectService {
             return new LogCollectResult(null, null, false, message);
         }
         String newCode = logService.issue(ticket.getId(), ticket.getScenarioId(), entry,
-                run.logContent(), MockLogService.DEFAULT_TTL);
+                run.logContent(), LogPlatform.DEFAULT_TTL);
         ticket.setLogCode(newCode);
         TicketClaimService.moveToStage(ticket, FixStage.COLLECT_LOG, runId,
                 "提取码" + (download.expired() ? "已过期" : "不存在") + "，重新操作问题场景后获得新日志和新提取码 " + newCode);

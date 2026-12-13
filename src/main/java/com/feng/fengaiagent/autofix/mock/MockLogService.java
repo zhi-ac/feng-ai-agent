@@ -4,9 +4,8 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.feng.fengaiagent.autofix.AutofixPaths;
 import com.feng.fengaiagent.autofix.model.LogDownloadResult;
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import com.feng.fengaiagent.autofix.model.LogEntry;
+import com.feng.fengaiagent.autofix.port.LogPlatform;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.IOException;
@@ -24,30 +23,12 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * 模拟日志服务：用提取码下载日志，提取码会过期
+ * 日志平台接口（{@link LogPlatform}）的模拟实现：用提取码下载日志，提取码会过期
  * <p>
  * 日志文件放在 logs 目录下，提取码与日志的对应关系记录在 index.json 中，重启后仍然有效。
  */
 @Slf4j
-public class MockLogService {
-
-    /** 默认有效期：30 分钟 */
-    public static final Duration DEFAULT_TTL = Duration.ofMinutes(30);
-
-    @Data
-    @NoArgsConstructor
-    @AllArgsConstructor
-    public static class LogEntry {
-        private String code;
-        private String ticketId;
-        private String scenarioId;
-        private String entry;
-        private String logFile;
-        private long issuedAt;
-        private long expiresAt;
-        /** 签发序号，同一时间签发多条时按此排序 */
-        private long seq;
-    }
+public class MockLogService implements LogPlatform {
 
     private final Path logDir;
     private final Path indexFile;

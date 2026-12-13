@@ -5,6 +5,7 @@ import com.feng.fengaiagent.autofix.model.FixTicket;
 import com.feng.fengaiagent.autofix.model.LogDownloadResult;
 import com.feng.fengaiagent.autofix.model.TicketStatus;
 import com.feng.fengaiagent.autofix.scenario.ScenarioRunner;
+import com.feng.fengaiagent.autofix.store.TicketQueue;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;

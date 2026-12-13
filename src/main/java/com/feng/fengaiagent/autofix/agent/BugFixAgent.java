@@ -3,7 +3,7 @@ package com.feng.fengaiagent.autofix.agent;
 import com.feng.fengaiagent.autofix.model.Evidence;
 import com.feng.fengaiagent.autofix.model.FixTicket;
 import com.feng.fengaiagent.autofix.model.TicketStatus;
-import com.feng.fengaiagent.autofix.mock.TicketQueue;
+import com.feng.fengaiagent.autofix.store.TicketQueue;
 import com.feng.fengaiagent.autofix.service.CodeFixService;
 import com.feng.fengaiagent.autofix.service.EvidenceValidator;
 import com.feng.fengaiagent.autofix.service.LogCollectService;

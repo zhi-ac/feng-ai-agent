@@ -1,16 +1,17 @@
 package com.feng.fengaiagent.autofix.mock;
 
 import com.feng.fengaiagent.autofix.model.FixTicket;
+import com.feng.fengaiagent.autofix.port.TicketSystem;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 模拟的工单系统：存放尚未进入队列表的新单子
+ * 工单系统接口（{@link TicketSystem}）的模拟实现：存放尚未进入队列表的新单子
  * <p>
  * 队列表里没有"待处理"的单子时，运行实例会来这里拉取新单子并追加到队列表。
  */
-public class MockTicketSystem {
+public class MockTicketSystem implements TicketSystem {
 
     private final List<FixTicket> tickets = new ArrayList<>();
 

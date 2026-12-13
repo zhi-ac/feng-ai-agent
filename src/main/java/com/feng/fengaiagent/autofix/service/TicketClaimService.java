@@ -3,8 +3,8 @@ package com.feng.fengaiagent.autofix.service;
 import com.feng.fengaiagent.autofix.model.FixTicket;
 import com.feng.fengaiagent.autofix.model.FixStage;
 import com.feng.fengaiagent.autofix.model.TicketStatus;
-import com.feng.fengaiagent.autofix.mock.MockTicketSystem;
-import com.feng.fengaiagent.autofix.mock.TicketQueue;
+import com.feng.fengaiagent.autofix.port.TicketSystem;
+import com.feng.fengaiagent.autofix.store.TicketQueue;
 import com.feng.fengaiagent.autofix.scenario.ScenarioRunResult;
 import com.feng.fengaiagent.autofix.scenario.ScenarioRunner;
 import lombok.extern.slf4j.Slf4j;
@@ -28,10 +28,10 @@ public class TicketClaimService {
     public static final String SOURCE_SKIPPED = "SKIPPED";
 
     private final TicketQueue queue;
-    private final MockTicketSystem ticketSystem;
+    private final TicketSystem ticketSystem;
     private final ScenarioRunner scenarioRunner;
 
-    public TicketClaimService(TicketQueue queue, MockTicketSystem ticketSystem, ScenarioRunner scenarioRunner) {
+    public TicketClaimService(TicketQueue queue, TicketSystem ticketSystem, ScenarioRunner scenarioRunner) {
         this.queue = queue;
         this.ticketSystem = ticketSystem;
         this.scenarioRunner = scenarioRunner;

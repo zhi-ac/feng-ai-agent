@@ -6,7 +6,9 @@ import com.feng.fengaiagent.autofix.agent.BugFixAgent;
 import com.feng.fengaiagent.autofix.mock.MockDataInitializer;
 import com.feng.fengaiagent.autofix.mock.MockLogService;
 import com.feng.fengaiagent.autofix.mock.MockTicketSystem;
-import com.feng.fengaiagent.autofix.mock.TicketQueue;
+import com.feng.fengaiagent.autofix.port.LogPlatform;
+import com.feng.fengaiagent.autofix.port.TicketSystem;
+import com.feng.fengaiagent.autofix.store.TicketQueue;
 import com.feng.fengaiagent.autofix.scenario.ScenarioRunner;
 import com.feng.fengaiagent.autofix.service.CodeFixService;
 import com.feng.fengaiagent.autofix.service.EvidenceValidator;
@@ -54,15 +56,15 @@ public class AutoFixConfig {
     }
 
     @Bean
-    public TicketClaimService ticketClaimService(TicketQueue ticketQueue, MockTicketSystem mockTicketSystem,
+    public TicketClaimService ticketClaimService(TicketQueue ticketQueue, TicketSystem ticketSystem,
                                                  ScenarioRunner scenarioRunner) {
-        return new TicketClaimService(ticketQueue, mockTicketSystem, scenarioRunner);
+        return new TicketClaimService(ticketQueue, ticketSystem, scenarioRunner);
     }
 
     @Bean
-    public LogCollectService logCollectService(TicketQueue ticketQueue, MockLogService mockLogService,
+    public LogCollectService logCollectService(TicketQueue ticketQueue, LogPlatform logPlatform,
                                                 ScenarioRunner scenarioRunner) {
-        return new LogCollectService(ticketQueue, mockLogService, scenarioRunner);
+        return new LogCollectService(ticketQueue, logPlatform, scenarioRunner);
     }
 
     @Bean

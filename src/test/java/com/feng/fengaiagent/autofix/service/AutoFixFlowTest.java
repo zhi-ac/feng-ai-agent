@@ -7,7 +7,7 @@ import com.feng.fengaiagent.autofix.model.TicketStatus;
 import com.feng.fengaiagent.autofix.mock.MockDataInitializer;
 import com.feng.fengaiagent.autofix.mock.MockLogService;
 import com.feng.fengaiagent.autofix.mock.MockTicketSystem;
-import com.feng.fengaiagent.autofix.mock.TicketQueue;
+import com.feng.fengaiagent.autofix.store.TicketQueue;
 import com.feng.fengaiagent.autofix.scenario.ScenarioRunner;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

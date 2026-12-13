@@ -1,4 +1,4 @@
-package com.feng.fengaiagent.autofix.mock;
+package com.feng.fengaiagent.autofix.store;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;

@@ -3,10 +3,11 @@ package com.feng.fengaiagent.autofix.controller;
 import com.feng.fengaiagent.autofix.AutofixPaths;
 import com.feng.fengaiagent.autofix.agent.BugFixAgent;
 import com.feng.fengaiagent.autofix.mock.MockDataInitializer;
-import com.feng.fengaiagent.autofix.mock.MockLogService;
 import com.feng.fengaiagent.autofix.mock.RunIds;
 import com.feng.fengaiagent.autofix.model.FixTicket;
-import com.feng.fengaiagent.autofix.mock.TicketQueue;
+import com.feng.fengaiagent.autofix.model.LogEntry;
+import com.feng.fengaiagent.autofix.port.LogPlatform;
+import com.feng.fengaiagent.autofix.store.TicketQueue;
 import com.feng.fengaiagent.autofix.service.VerifyService;
 import com.feng.fengaiagent.shared.AppPaths;
 import jakarta.annotation.Resource;
@@ -45,8 +46,9 @@ public class AutoFixController {
     @Resource
     private VerifyService verifyService;
 
+    // 依赖日志平台接口，不依赖具体的模拟实现
     @Resource
-    private MockLogService mockLogService;
+    private LogPlatform logPlatform;
 
     @Resource
     private MockDataInitializer mockDataInitializer;
@@ -140,7 +142,7 @@ public class AutoFixController {
      */
     @GetMapping(value = "/log/{ticketId}", produces = MediaType.TEXT_PLAIN_VALUE)
     public ResponseEntity<String> log(@PathVariable String ticketId) throws IOException {
-        MockLogService.LogEntry entry = mockLogService.latestEntryOf(ticketId);
+        LogEntry entry = logPlatform.latestEntryOf(ticketId);
         if (entry == null) {
             return ResponseEntity.notFound().build();
         }

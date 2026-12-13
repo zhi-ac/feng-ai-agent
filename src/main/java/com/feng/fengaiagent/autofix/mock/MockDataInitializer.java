@@ -3,6 +3,7 @@ package com.feng.fengaiagent.autofix.mock;
 import com.feng.fengaiagent.autofix.model.FixTicket;
 import com.feng.fengaiagent.autofix.model.TicketStatus;
 import com.feng.fengaiagent.autofix.scenario.ScenarioRunner;
+import com.feng.fengaiagent.autofix.store.TicketQueue;
 import lombok.extern.slf4j.Slf4j;
 
 import java.time.Duration;
