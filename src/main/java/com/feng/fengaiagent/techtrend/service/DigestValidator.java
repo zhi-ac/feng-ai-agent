@@ -24,8 +24,8 @@ import java.util.Set;
  */
 public class DigestValidator {
 
-    /** 四个约定标签，模型的 tags 只能从这里选 */
-    public static final List<String> TAGS = List.of("AI/大模型/Agent", "Java后端", "前端", "开源项目");
+    /** 约定标签，模型的 tags 只能从这里选。2026-12-13 用户决定收窄主题：Java 后端、前端不再收录 */
+    public static final List<String> TAGS = List.of("AI/大模型/Agent", "开源项目");
 
     /** 简报上限 */
     public static final int MAX_ITEMS = 20;

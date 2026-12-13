@@ -24,6 +24,11 @@ public interface TrendSource {
     Duration WINDOW = Duration.ofHours(24);
 
     /**
+     * 源名称，用于日志里的降级提示和简报里的来源标注
+     */
+    String name();
+
+    /**
      * 抓取本源在时间窗口内的条目
      *
      * @param generatedAt 生成时刻

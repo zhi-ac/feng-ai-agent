@@ -74,21 +74,24 @@ public class DigestService {
                 Digest.format(generatedAt.minus(TrendSource.WINDOW).toOffsetDateTime()),
                 Digest.format(generatedAt.toOffsetDateTime()));
 
-        List<RawItem> candidates;
+        CollectResult result;
         try {
-            candidates = collector.collect(generatedAt);
+            result = collector.collect(generatedAt);
         } catch (IOException e) {
             throw new UncheckedIOException("抓取信息源失败：" + e.getMessage(), e);
         }
+        List<RawItem> candidates = result.candidates();
         // 没有候选就不用问模型，直接得到一份空简报
         List<DigestItem> items = candidates.isEmpty() ? List.of() : selector.select(candidates);
 
         Digest digest = new Digest(generatedAt.toLocalDate().toString(), Digest.format(generatedAt.toOffsetDateTime()),
-                Digest.format(generatedAt.minus(TrendSource.WINDOW).toOffsetDateTime()), items);
+                Digest.format(generatedAt.minus(TrendSource.WINDOW).toOffsetDateTime()), items,
+                result.failedSources());
         write(digest);
         double seconds = (System.nanoTime() - start) / 1_000_000_000.0;
-        log.info("技术动向：生成完成，候选 {} 条，简报 {} 条，文件 {}，总耗时 {} 秒",
-                candidates.size(), items.size(), fileOf(digestDir, digest.getDate()), String.format("%.1f", seconds));
+        log.info("技术动向：生成完成，候选 {} 条，简报 {} 条，失败的源 {}，文件 {}，总耗时 {} 秒",
+                candidates.size(), items.size(), result.failedSources(),
+                fileOf(digestDir, digest.getDate()), String.format("%.1f", seconds));
         return digest;
     }
 

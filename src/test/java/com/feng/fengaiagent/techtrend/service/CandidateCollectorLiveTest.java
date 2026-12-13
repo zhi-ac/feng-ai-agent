@@ -21,7 +21,8 @@ class CandidateCollectorLiveTest {
         ZonedDateTime generatedAt = ZonedDateTime.now(TrendSource.ZONE);
         long start = System.nanoTime();
 
-        List<RawItem> candidates = new CandidateCollector().collect(generatedAt);
+        CollectResult result = new CandidateCollector().collect(generatedAt);
+        List<RawItem> candidates = result.candidates();
 
         Duration elapsed = Duration.ofNanos(System.nanoTime() - start);
         StringBuilder out = new StringBuilder();
@@ -29,6 +30,7 @@ class CandidateCollectorLiveTest {
         out.append("生成时刻：").append(generatedAt.toOffsetDateTime()).append('\n');
         out.append("窗口起点：").append(generatedAt.minus(TrendSource.WINDOW).toOffsetDateTime()).append('\n');
         out.append("候选条数：").append(candidates.size()).append('\n');
+        out.append("失败的源：").append(result.failedSources().isEmpty() ? "无" : String.join("、", result.failedSources())).append('\n');
         for (RawItem item : candidates) {
             out.append('\n').append(format(item));
         }

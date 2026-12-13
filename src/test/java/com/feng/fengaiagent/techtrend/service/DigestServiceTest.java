@@ -18,6 +18,7 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -174,24 +175,74 @@ class DigestServiceTest {
     void generate_noCandidatesWritesEmptyDigestWithoutCallingModel() throws IOException {
         // 信息源在窗口内没有返回任何条目
         DigestService service = new DigestService(
-                new CandidateCollector(List.of(generatedAt -> List.of())), neverModel(), objectMapper, dir);
+                new CandidateCollector(List.of(emptySource())), neverModel(), objectMapper, dir);
 
         Digest digest = service.today();
 
         assertEquals(0, modelCalls.get());
         assertTrue(digest.getItems().isEmpty());
+        assertEquals(List.of(), digest.getFailedSources());
         assertTrue(Files.readString(todayFile()).contains("\"items\":[]"));
+    }
+
+    @Test
+    void generate_partialSourceFailureKeepsOtherSourcesAndRecordsFailedNames() throws IOException {
+        // 一个源失败、一个源正常：简报照常生成，失败的源名记进简报
+        TrendSource down = new TrendSource() {
+            @Override
+            public String name() {
+                return "down";
+            }
+
+            @Override
+            public List<RawItem> fetch(ZonedDateTime generatedAt) throws IOException {
+                throw new IOException("network down");
+            }
+        };
+        TrendSource ok = new TrendSource() {
+            @Override
+            public String name() {
+                return "ok";
+            }
+
+            @Override
+            public List<RawItem> fetch(ZonedDateTime generatedAt) {
+                return new ArrayList<>(List.of(raw(1)));
+            }
+        };
+        DigestService service = new DigestService(
+                new CandidateCollector(List.of(down, ok)), fakeSelector(), objectMapper, dir);
+
+        Digest digest = service.today();
+
+        assertEquals(List.of("down"), digest.getFailedSources());
+        assertEquals(1, digest.getItems().size());
+        assertTrue(Files.readString(todayFile()).contains("\"failedSources\":[\"down\"]"));
     }
 
     /** 用可控的信息源和假的模型判断装配服务 */
     private DigestService service() {
-        TrendSource source = generatedAt -> {
-            if (sourceDown.get()) {
-                throw new IOException("network down");
+        TrendSource source = new TrendSource() {
+            @Override
+            public String name() {
+                return "fake";
             }
-            return new ArrayList<>(List.of(raw(1)));
+
+            @Override
+            public List<RawItem> fetch(ZonedDateTime generatedAt) throws IOException {
+                if (sourceDown.get()) {
+                    throw new IOException("network down");
+                }
+                return new ArrayList<>(List.of(raw(1)));
+            }
         };
-        DigestSelector selector = new DigestSelector(null, DigestSelector.MODEL) {
+        DigestSelector selector = fakeSelector();
+        return new DigestService(new CandidateCollector(List.of(source)), selector, objectMapper, dir);
+    }
+
+    /** 假的模型判断：把每条候选原样变成一条简报条目，受 modelDelayMillis 和 modelOutputInvalid 控制 */
+    private DigestSelector fakeSelector() {
+        return new DigestSelector(null, DigestSelector.MODEL) {
             @Override
             public List<DigestItem> select(List<RawItem> candidates) {
                 modelCalls.incrementAndGet();
@@ -210,10 +261,9 @@ class DigestServiceTest {
                     stories.add(new Story(candidate.getSource(), candidate.getTitle(), candidate.getUrl(),
                             Digest.format(candidate.getPublishedAt())));
                 }
-                return List.of(new DigestItem("重点：标题1", List.of("前端"), stories));
+                return List.of(new DigestItem("重点：标题1", List.of("开源项目"), stories));
             }
         };
-        return new DigestService(new CandidateCollector(List.of(source)), selector, objectMapper, dir);
     }
 
     /** 一旦被调用就让测试失败的模型判断 */
@@ -229,9 +279,32 @@ class DigestServiceTest {
 
     /** regenerateNeverCalled：读已有文件时不应触发生成 */
     private DigestService regenerateNeverCalled() {
-        return new DigestService(new CandidateCollector(List.of(generatedAt -> {
-            throw new AssertionError("读已有文件时不应抓取");
+        return new DigestService(new CandidateCollector(List.of(new TrendSource() {
+            @Override
+            public String name() {
+                return "never";
+            }
+
+            @Override
+            public List<RawItem> fetch(ZonedDateTime generatedAt) {
+                throw new AssertionError("读已有文件时不应抓取");
+            }
         })), neverModel(), objectMapper, dir);
+    }
+
+    /** 窗口内没有任何条目的假信息源 */
+    private TrendSource emptySource() {
+        return new TrendSource() {
+            @Override
+            public String name() {
+                return "empty";
+            }
+
+            @Override
+            public List<RawItem> fetch(ZonedDateTime generatedAt) {
+                return List.of();
+            }
+        };
     }
 
     private Path todayFile() {

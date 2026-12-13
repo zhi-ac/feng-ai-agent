@@ -17,7 +17,7 @@ public class DigestItem {
     /** 一句中文重点 */
     private String point;
 
-    /** 标签，只能是四个约定主题之一或多个 */
+    /** 标签，只能是约定主题之一或多个 */
     private List<String> tags;
 
     /** 这个事件对应的报道 */

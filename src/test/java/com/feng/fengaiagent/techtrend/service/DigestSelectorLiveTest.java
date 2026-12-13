@@ -43,7 +43,7 @@ class DigestSelectorLiveTest {
         DigestSelector selector = new DigestSelector(chatClient, model);
 
         long start = System.nanoTime();
-        List<RawItem> candidates = new CandidateCollector().collect(ZonedDateTime.now(TrendSource.ZONE));
+        List<RawItem> candidates = new CandidateCollector().collect(ZonedDateTime.now(TrendSource.ZONE)).candidates();
         double fetchSeconds = (System.nanoTime() - start) / 1_000_000_000.0;
 
         int runs = Integer.getInteger("techtrend.runs", 5);
@@ -58,6 +58,13 @@ class DigestSelectorLiveTest {
                 int mostStories = items.stream().mapToInt(item -> item.getStories().size()).max().orElse(0);
                 report.append(String.format("第 %d 次：通过，输出 %d 条（其中合并条目 %d 条，单条最多 %d 篇报道）%n",
                         i, items.size(), merged, mostStories));
+                // 分源统计，用于确认新加的源（HackerNews、dev.to）真的能被选上，而不是被模型全丢
+                Map<String, Long> bySource = items.stream()
+                        .flatMap(item -> item.getStories().stream())
+                        .collect(java.util.stream.Collectors.groupingBy(
+                                story -> story.getSource(), java.util.TreeMap::new,
+                                java.util.stream.Collectors.counting()));
+                report.append("    入选来源：").append(bySource).append('\n');
                 for (DigestItem item : items) {
                     report.append(String.format("    [%s] %s（%d 篇报道）%n",
                             String.join("、", item.getTags()), item.getPoint(), item.getStories().size()));
@@ -68,11 +75,18 @@ class DigestSelectorLiveTest {
             report.append(String.format("    模型判断耗时 %.1f 秒%n", (System.nanoTime() - callStart) / 1_000_000_000.0));
         }
 
-        System.out.printf("%n========== 模型判断实测（%s）==========%n候选 %d 条，抓取 %.1f 秒，提示词约 %d 字%n%s通过 %d / %d 次%n",
-                model, candidates.size(), fetchSeconds, promptChars(candidates), report, passed, runs);
+        System.out.printf("%n========== 模型判断实测（%s）==========%n候选 %d 条（分源：%s），抓取 %.1f 秒，提示词约 %d 字%n%s通过 %d / %d 次%n",
+                model, candidates.size(), candidatesBySource(candidates), fetchSeconds, promptChars(candidates), report, passed, runs);
 
         assertFalse(candidates.isEmpty());
         assertEquals(runs, passed, "有调用没有通过校验，详见上面的实测报告");
+    }
+
+    private static String candidatesBySource(List<RawItem> candidates) {
+        Map<String, Long> bySource = candidates.stream()
+                .collect(java.util.stream.Collectors.groupingBy(
+                        RawItem::getSource, java.util.TreeMap::new, java.util.stream.Collectors.counting()));
+        return bySource.toString();
     }
 
     private static int promptChars(List<RawItem> candidates) {

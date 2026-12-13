@@ -33,6 +33,9 @@ public class Digest {
     /** 动态条目，按重要性从高到低 */
     private List<DigestItem> items;
 
+    /** 抓取失败的源名，空列表表示全部源都成功；旧文件没有这个字段时读出来是 null */
+    private List<String> failedSources;
+
     /** 把时间格式化成简报使用的字符串 */
     public static String format(OffsetDateTime time) {
         return TIME_FORMAT.format(time);

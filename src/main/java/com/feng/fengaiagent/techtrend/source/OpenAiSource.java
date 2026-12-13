@@ -28,6 +28,11 @@ public class OpenAiSource implements TrendSource {
     private static final DateTimeFormatter FEED_DATE = DateTimeFormatter.RFC_1123_DATE_TIME;
 
     @Override
+    public String name() {
+        return NAME;
+    }
+
+    @Override
     public List<RawItem> fetch(ZonedDateTime generatedAt) throws IOException {
         return readFeed(TrendHttp.get(FEED), generatedAt);
     }

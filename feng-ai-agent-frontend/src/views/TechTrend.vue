@@ -49,6 +49,9 @@
             覆盖 {{ formatTime(digest.windowStart) }} 至 {{ formatTime(digest.generatedAt) }} ·
             共 {{ digest.items.length }} 条
           </p>
+          <p v-if="failedSources.length" class="warn">
+            以下信息源本次抓取失败，内容缺失：{{ failedSources.join('、') }}。可点「重新生成」重试。
+          </p>
           <ol class="trend-list">
             <li v-for="(item, index) in digest.items" :key="index" class="trend-item">
               <div class="tags">
@@ -71,7 +74,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import request from '../utils/request'
 
 // 生成是一次同步请求，约 30～40 秒，所以这两个请求单独放宽到 180 秒
@@ -80,6 +83,9 @@ const TIMEOUT = 180000
 const digest = ref(null)
 const loading = ref(false)
 const error = ref('')
+
+// 旧文件没有 failedSources 字段，读出来是 undefined，统一成空数组
+const failedSources = computed(() => (digest.value && digest.value.failedSources) || [])
 
 onMounted(() => load(false))
 
@@ -246,6 +252,17 @@ function formatTime(iso) {
 .meta {
   font-size: 0.78rem;
   color: var(--text-muted);
+  margin-bottom: 1.25rem;
+}
+
+.warn {
+  font-size: 0.78rem;
+  line-height: 1.7;
+  color: #ffb86b;
+  background: rgba(255, 184, 107, 0.08);
+  border: 1px solid rgba(255, 184, 107, 0.25);
+  border-radius: 10px;
+  padding: 0.55rem 0.8rem;
   margin-bottom: 1.25rem;
 }
 
