@@ -1,4 +1,4 @@
-package com.feng.fengaiagent.agent;
+package com.feng.fengaiagent.manus.agent;
 
 import com.alibaba.cloud.ai.dashscope.chat.DashScopeChatOptions;
 import com.feng.fengaiagent.advisor.MyLoggerAdvisor;

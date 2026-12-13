@@ -1,6 +1,6 @@
-package com.feng.fengaiagent.agent;
+package com.feng.fengaiagent.manus.agent;
 
-import com.feng.fengaiagent.agent.model.AgentState;
+import com.feng.fengaiagent.manus.agent.model.AgentState;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.extern.slf4j.Slf4j;

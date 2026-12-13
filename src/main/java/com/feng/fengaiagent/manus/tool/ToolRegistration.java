@@ -1,4 +1,4 @@
-package com.feng.fengaiagent.tools;
+package com.feng.fengaiagent.manus.tool;
 
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.ToolCallbacks;

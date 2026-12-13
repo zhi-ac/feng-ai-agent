@@ -1,10 +1,11 @@
-package com.feng.fengaiagent.agent;
+package com.feng.fengaiagent.manus.agent;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
 import com.alibaba.cloud.ai.dashscope.chat.DashScopeChatOptions;
-import com.feng.fengaiagent.agent.event.AgentEvent;
-import com.feng.fengaiagent.agent.model.AgentState;
+import com.feng.fengaiagent.manus.agent.event.AgentEvent;
+import com.feng.fengaiagent.manus.agent.model.AgentState;
+import com.feng.fengaiagent.manus.tool.ToolResultFormatter;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.extern.slf4j.Slf4j;

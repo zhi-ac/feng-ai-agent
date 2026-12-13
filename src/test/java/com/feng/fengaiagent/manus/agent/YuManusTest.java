@@ -1,4 +1,4 @@
-package com.feng.fengaiagent.agent;
+package com.feng.fengaiagent.manus.agent;
 
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Assertions;

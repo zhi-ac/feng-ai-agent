@@ -1,4 +1,4 @@
-package com.feng.fengaiagent.controller;
+package com.feng.fengaiagent.manus.web;
 
 import com.feng.fengaiagent.constant.FileConstant;
 import org.junit.jupiter.api.Test;

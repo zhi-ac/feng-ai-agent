@@ -1,4 +1,4 @@
-package com.feng.fengaiagent.agent.event;
+package com.feng.fengaiagent.manus.agent.event;
 
 /**
  * 智能体运行过程中对外报告的事件。

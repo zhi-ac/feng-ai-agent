@@ -1,4 +1,4 @@
-package com.feng.fengaiagent.tools;
+package com.feng.fengaiagent.manus.tool;
 
 import org.junit.jupiter.api.Test;
 

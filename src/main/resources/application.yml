@@ -46,7 +46,7 @@ springdoc:
   group-configs:
     - group: 'default'
       paths-to-match: '/**'
-      packages-to-scan: com.feng.fengaiagent.controller
+      packages-to-scan: com.feng.fengaiagent
 # knife4j config
 knife4j:
   enable: true

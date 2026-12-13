@@ -1,6 +1,6 @@
-package com.feng.fengaiagent.agent;
+package com.feng.fengaiagent.manus.tool;
 
-import com.feng.fengaiagent.agent.event.AgentEvent;
+import com.feng.fengaiagent.manus.agent.event.AgentEvent;
 import com.feng.fengaiagent.constant.FileConstant;
 import org.junit.jupiter.api.Test;
 

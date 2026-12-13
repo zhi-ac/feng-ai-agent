@@ -1,4 +1,4 @@
-package com.feng.fengaiagent.tools;
+package com.feng.fengaiagent.manus.tool;
 
 import cn.hutool.http.HttpUtil;
 import cn.hutool.json.JSONArray;

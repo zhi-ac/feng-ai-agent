@@ -1,4 +1,4 @@
-package com.feng.fengaiagent.agent.model;
+package com.feng.fengaiagent.manus.agent.model;
 
 /**
  * 代理执行状态的枚举类

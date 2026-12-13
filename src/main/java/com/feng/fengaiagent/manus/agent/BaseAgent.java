@@ -1,12 +1,12 @@
-package com.feng.fengaiagent.agent;
+package com.feng.fengaiagent.manus.agent;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
-import com.feng.fengaiagent.agent.context.ContextManager;
-import com.feng.fengaiagent.agent.context.ContextSnapshot;
-import com.feng.fengaiagent.agent.event.AgentEvent;
-import com.feng.fengaiagent.agent.event.AgentEventListener;
-import com.feng.fengaiagent.agent.model.AgentState;
+import com.feng.fengaiagent.manus.agent.context.ContextManager;
+import com.feng.fengaiagent.manus.agent.context.ContextSnapshot;
+import com.feng.fengaiagent.manus.agent.event.AgentEvent;
+import com.feng.fengaiagent.manus.agent.event.AgentEventListener;
+import com.feng.fengaiagent.manus.agent.model.AgentState;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
