@@ -5,6 +5,7 @@ import com.feng.fengaiagent.techtrend.model.Digest;
 import com.feng.fengaiagent.techtrend.model.DigestItem;
 import com.feng.fengaiagent.techtrend.model.RawItem;
 import com.feng.fengaiagent.techtrend.model.Story;
+import com.feng.fengaiagent.techtrend.model.Topic;
 import com.feng.fengaiagent.techtrend.source.TrendSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -57,6 +58,10 @@ class DigestServiceTest {
     /** 简报里只有字符串和列表，用最普通的 ObjectMapper 就能读写，不依赖任何时间配置 */
     private final ObjectMapper objectMapper = new ObjectMapper();
 
+    /** 主题配置用独立的临时目录，不碰真实的 data/ */
+    @TempDir
+    Path dataDir;
+
     @BeforeEach
     void reset() {
         sourceDown.set(false);
@@ -75,6 +80,8 @@ class DigestServiceTest {
         assertEquals(today(), digest.getDate());
         assertEquals(1, digest.getItems().size());
         assertEquals("重点：标题1", digest.getItems().get(0).getPoint());
+        // 简报记录生成时的主题快照（默认两个）
+        assertEquals(List.of("AI/大模型/Agent", "开源项目"), digest.getTopics());
         // 时间是带时区的字符串，窗口起点正好早 24 小时
         assertTrue(digest.getGeneratedAt().endsWith("+08:00"), digest.getGeneratedAt());
         assertEquals(Duration.ofHours(24), Duration.between(
@@ -175,7 +182,8 @@ class DigestServiceTest {
     void generate_noCandidatesWritesEmptyDigestWithoutCallingModel() throws IOException {
         // 信息源在窗口内没有返回任何条目
         DigestService service = new DigestService(
-                new CandidateCollector(List.of(emptySource())), neverModel(), objectMapper, dir);
+                new CandidateCollector(List.of(emptySource())), neverModel(),
+                new TopicStore(dataDir, objectMapper), objectMapper, dir);
 
         Digest digest = service.today();
 
@@ -211,13 +219,28 @@ class DigestServiceTest {
             }
         };
         DigestService service = new DigestService(
-                new CandidateCollector(List.of(down, ok)), fakeSelector(), objectMapper, dir);
+                new CandidateCollector(List.of(down, ok)), fakeSelector(),
+                new TopicStore(dataDir, objectMapper), objectMapper, dir);
 
         Digest digest = service.today();
 
         assertEquals(List.of("down"), digest.getFailedSources());
         assertEquals(1, digest.getItems().size());
         assertTrue(Files.readString(todayFile()).contains("\"failedSources\":[\"down\"]"));
+    }
+
+    @Test
+    void generate_usesSavedTopicsAsSnapshot() throws IOException {
+        // 用户保存过自定义主题后，生成按新主题走，且快照写进文件
+        TopicStore store = new TopicStore(dataDir, objectMapper);
+        store.save(List.of(new Topic("Rust", "Rust 语言与生态")));
+        DigestService service = new DigestService(
+                new CandidateCollector(List.of(emptySource())), neverModel(), store, objectMapper, dir);
+
+        Digest digest = service.today();
+
+        assertEquals(List.of("Rust"), digest.getTopics());
+        assertTrue(Files.readString(todayFile()).contains("\"topics\":[\"Rust\"]"));
     }
 
     /** 用可控的信息源和假的模型判断装配服务 */
@@ -237,14 +260,15 @@ class DigestServiceTest {
             }
         };
         DigestSelector selector = fakeSelector();
-        return new DigestService(new CandidateCollector(List.of(source)), selector, objectMapper, dir);
+        return new DigestService(new CandidateCollector(List.of(source)), selector,
+                new TopicStore(dataDir, objectMapper), objectMapper, dir);
     }
 
     /** 假的模型判断：把每条候选原样变成一条简报条目，受 modelDelayMillis 和 modelOutputInvalid 控制 */
     private DigestSelector fakeSelector() {
         return new DigestSelector(null, DigestSelector.MODEL) {
             @Override
-            public List<DigestItem> select(List<RawItem> candidates) {
+            public List<DigestItem> select(List<RawItem> candidates, List<Topic> topics) {
                 modelCalls.incrementAndGet();
                 if (modelDelayMillis > 0) {
                     try {
@@ -270,7 +294,7 @@ class DigestServiceTest {
     private DigestSelector neverModel() {
         return new DigestSelector(null, DigestSelector.MODEL) {
             @Override
-            public List<DigestItem> select(List<RawItem> candidates) {
+            public List<DigestItem> select(List<RawItem> candidates, List<Topic> topics) {
                 modelCalls.incrementAndGet();
                 throw new AssertionError("没有候选时不应调用模型");
             }
@@ -289,7 +313,7 @@ class DigestServiceTest {
             public List<RawItem> fetch(ZonedDateTime generatedAt) {
                 throw new AssertionError("读已有文件时不应抓取");
             }
-        })), neverModel(), objectMapper, dir);
+        })), neverModel(), new TopicStore(dataDir, objectMapper), objectMapper, dir);
     }
 
     /** 窗口内没有任何条目的假信息源 */

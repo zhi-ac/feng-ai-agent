@@ -3,6 +3,7 @@ package com.feng.fengaiagent.techtrend.service;
 import com.alibaba.cloud.ai.dashscope.chat.DashScopeChatOptions;
 import com.feng.fengaiagent.techtrend.model.DigestItem;
 import com.feng.fengaiagent.techtrend.model.RawItem;
+import com.feng.fengaiagent.techtrend.model.Topic;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.messages.UserMessage;
@@ -35,17 +36,19 @@ public class DigestSelector {
             你是一名技术资讯编辑。下面是过去 24 小时的技术动态候选，每条有编号、来源、标题和摘要。
 
             请做三件事：
-            1. 只保留属于以下主题之一的条目：AI / 大模型 / Agent、开源项目；其余丢弃，包括纯 Java 后端和纯前端的条目。开源软件的版本发布、安全更新、重要讨论都算「开源项目」；标题涉及 AI 公司或 AI 工具（如 OpenAI）的算「AI / 大模型 / Agent」；拿不准归属时倾向于保留。
+            1. 只保留属于以下主题之一的条目，其余丢弃：
+            %s
+            拿不准归属时倾向于保留。
             2. 同一事件被多条报道时合并成一条，ids 写出全部编号。只有讲的是同一件具体的事（例如同一个产品的同一次发布）才算同一事件；只是主题相近的不算，不要合并。
             3. 按重要性从高到低排序。
 
             输出要求：
             1. 只输出一个 JSON 数组，不要输出代码块标记、解释或任何其他文字。
             2. 最多 20 个对象；没有符合条件的条目时输出 []。
-            3. 每个对象的格式：{"ids": [3, 9], "point": "一句中文重点", "tags": ["AI/大模型/Agent"]}
+            3. 每个对象的格式：{"ids": [3, 9], "point": "一句中文重点", "tags": ["主题名"]}
             4. point 是给开发者看的一句中文重点，不超过 60 字，要写出具体发生了什么，只能依据所给的标题和摘要，不得补充标题和摘要以外的信息；摘要只包含热度数字时（如 Hacker News 的条目），重点依据标题撰写。
             5. ids 只能使用下面给出的编号，每个编号最多出现在一个对象里。
-            6. tags 从这两个里选：AI/大模型/Agent、开源项目。
+            6. tags 只能从上面列出的主题名里选，必须和主题名完全一致（包括大小写、空格和符号），不得自造或改写。
 
             候选：
             %s
@@ -65,12 +68,14 @@ public class DigestSelector {
     /**
      * 让模型从候选里挑出今天的简报条目；候选为空时不会走到这里，由 DigestService 直接得到空简报
      *
+     * @param topics 本次生效的主题（名称 + 归属说明），决定取舍口径和 tags 白名单
      * @throws IllegalStateException  调用模型失败
      * @throws DigestInvalidException 模型输出没有通过校验
      */
-    public List<DigestItem> select(List<RawItem> candidates) {
-        String prompt = PROMPT.formatted(candidatesText(candidates));
-        log.info("技术动向：开始调用模型，候选 {} 条，提示词 {} 字", candidates.size(), prompt.length());
+    public List<DigestItem> select(List<RawItem> candidates, List<Topic> topics) {
+        String prompt = PROMPT.formatted(topicsText(topics), candidatesText(candidates));
+        log.info("技术动向：开始调用模型，候选 {} 条，主题 {}，提示词 {} 字",
+                candidates.size(), topics.stream().map(Topic::getName).toList(), prompt.length());
 
         long start = System.nanoTime();
         ChatResponse response;
@@ -97,13 +102,26 @@ public class DigestSelector {
 
         List<DigestItem> items;
         try {
-            items = new DigestValidator().validate(text, candidates);
+            items = new DigestValidator(topics.stream().map(Topic::getName).toList()).validate(text, candidates);
         } catch (DigestInvalidException e) {
             log.error("技术动向：模型输出没有通过校验：{}；原始输出：{}", e.getMessage(), text);
             throw e;
         }
         log.info("技术动向：校验通过，输出 {} 条", items.size());
         return items;
+    }
+
+    /** 主题清单拼进提示词：一行一个，有归属说明就附上 */
+    private static String topicsText(List<Topic> topics) {
+        StringBuilder text = new StringBuilder();
+        for (Topic topic : topics) {
+            text.append("- 「").append(topic.getName()).append("」");
+            if (topic.getGuidance() != null && !topic.getGuidance().isBlank()) {
+                text.append("：").append(topic.getGuidance().trim());
+            }
+            text.append('\n');
+        }
+        return text.toString().stripTrailing();
     }
 
     private static String candidatesText(List<RawItem> candidates) {

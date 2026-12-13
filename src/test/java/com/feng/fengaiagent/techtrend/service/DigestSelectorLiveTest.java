@@ -52,7 +52,7 @@ class DigestSelectorLiveTest {
         for (int i = 1; i <= runs; i++) {
             long callStart = System.nanoTime();
             try {
-                List<DigestItem> items = selector.select(candidates);
+                List<DigestItem> items = selector.select(candidates, TopicStore.INITIAL_TOPICS);
                 passed++;
                 long merged = items.stream().filter(item -> item.getStories().size() > 1).count();
                 int mostStories = items.stream().mapToInt(item -> item.getStories().size()).max().orElse(0);

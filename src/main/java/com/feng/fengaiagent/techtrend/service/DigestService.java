@@ -5,6 +5,7 @@ import com.feng.fengaiagent.constant.FileConstant;
 import com.feng.fengaiagent.techtrend.model.Digest;
 import com.feng.fengaiagent.techtrend.model.DigestItem;
 import com.feng.fengaiagent.techtrend.model.RawItem;
+import com.feng.fengaiagent.techtrend.model.Topic;
 import com.feng.fengaiagent.techtrend.source.TrendSource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -33,6 +34,8 @@ public class DigestService {
 
     private final DigestSelector selector;
 
+    private final TopicStore topicStore;
+
     private final ObjectMapper objectMapper;
 
     private final Path digestDir;
@@ -40,10 +43,11 @@ public class DigestService {
     /** 生成过程的互斥锁：同一时刻只允许一次生成 */
     private final Object lock = new Object();
 
-    public DigestService(CandidateCollector collector, DigestSelector selector, ObjectMapper objectMapper,
-                         Path digestDir) {
+    public DigestService(CandidateCollector collector, DigestSelector selector, TopicStore topicStore,
+                         ObjectMapper objectMapper, Path digestDir) {
         this.collector = collector;
         this.selector = selector;
+        this.topicStore = topicStore;
         this.objectMapper = objectMapper;
         this.digestDir = digestDir;
     }
@@ -74,6 +78,8 @@ public class DigestService {
                 Digest.format(generatedAt.minus(TrendSource.WINDOW).toOffsetDateTime()),
                 Digest.format(generatedAt.toOffsetDateTime()));
 
+        // 主题在生成开始时取一次快照：生成期间用户改主题不影响本次，下一次生成才用新的
+        List<Topic> topics = topicStore.load();
         CollectResult result;
         try {
             result = collector.collect(generatedAt);
@@ -82,11 +88,11 @@ public class DigestService {
         }
         List<RawItem> candidates = result.candidates();
         // 没有候选就不用问模型，直接得到一份空简报
-        List<DigestItem> items = candidates.isEmpty() ? List.of() : selector.select(candidates);
+        List<DigestItem> items = candidates.isEmpty() ? List.of() : selector.select(candidates, topics);
 
         Digest digest = new Digest(generatedAt.toLocalDate().toString(), Digest.format(generatedAt.toOffsetDateTime()),
                 Digest.format(generatedAt.minus(TrendSource.WINDOW).toOffsetDateTime()), items,
-                result.failedSources());
+                result.failedSources(), topics.stream().map(Topic::getName).toList());
         write(digest);
         double seconds = (System.nanoTime() - start) / 1_000_000_000.0;
         log.info("技术动向：生成完成，候选 {} 条，简报 {} 条，失败的源 {}，文件 {}，总耗时 {} 秒",

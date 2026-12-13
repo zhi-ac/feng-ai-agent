@@ -31,6 +31,10 @@ server:
   port: 8123
   servlet:
     context-path: /api
+# 应用数据目录：用户设置等需要持久化的数据（区别于 tmp/ 的可丢弃生成物）
+# 上线时改指持久化卷，例如 /var/lib/feng-ai-agent，否则容器重建会丢设置
+app:
+  data-dir: ${user.dir}/data
 # springdoc-openapi config
 springdoc:
   swagger-ui:

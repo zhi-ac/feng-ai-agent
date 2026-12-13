@@ -36,6 +36,9 @@ public class Digest {
     /** 抓取失败的源名，空列表表示全部源都成功；旧文件没有这个字段时读出来是 null */
     private List<String> failedSources;
 
+    /** 生成这份简报时生效的主题名快照；旧文件没有这个字段时读出来是 null，前端按默认主题兜底 */
+    private List<String> topics;
+
     /** 把时间格式化成简报使用的字符串 */
     public static String format(OffsetDateTime time) {
         return TIME_FORMAT.format(time);

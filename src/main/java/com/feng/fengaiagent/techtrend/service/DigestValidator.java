@@ -24,11 +24,15 @@ import java.util.Set;
  */
 public class DigestValidator {
 
-    /** 约定标签，模型的 tags 只能从这里选。2026-12-13 用户决定收窄主题：Java 后端、前端不再收录 */
-    public static final List<String> TAGS = List.of("AI/大模型/Agent", "开源项目");
+    /** 约定标签，模型的 tags 只能从这里选。2026-12-13 起由调用方传入（用户可自定义主题，§13），不再写死 */
+    private final List<String> allowedTags;
 
     /** 简报上限 */
     public static final int MAX_ITEMS = 20;
+
+    public DigestValidator(List<String> allowedTags) {
+        this.allowedTags = List.copyOf(allowedTags);
+    }
 
     /** 整段输出必须是一个合法 JSON，后面不许再跟别的文字 */
     private static final ObjectReader READER = new ObjectMapper()
@@ -103,7 +107,7 @@ public class DigestValidator {
         }
         List<String> tagList = new ArrayList<>();
         for (JsonNode tag : tags) {
-            if (!tag.isTextual() || !TAGS.contains(tag.asText())) {
+            if (!tag.isTextual() || !allowedTags.contains(tag.asText())) {
                 throw new DigestInvalidException(where + "出现了约定以外的标签：" + tag);
             }
             if (!tagList.contains(tag.asText())) {

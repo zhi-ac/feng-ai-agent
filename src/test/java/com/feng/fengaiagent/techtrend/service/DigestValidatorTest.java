@@ -22,7 +22,18 @@ class DigestValidatorTest {
             raw(2, "https://example.com/b"),
             raw(3, "https://example.com/c")));
 
-    private final DigestValidator validator = new DigestValidator();
+    private final DigestValidator validator = new DigestValidator(List.of("AI/大模型/Agent", "开源项目"));
+
+    @Test
+    void validate_usesCallerProvidedTagWhitelist() {
+        // 白名单由调用方传入：自定义主题合法，不在白名单里的（哪怕是旧默认）非法
+        DigestValidator custom = new DigestValidator(List.of("Rust"));
+        assertEquals(List.of("Rust"),
+                custom.validate("[{\"ids\":[1],\"point\":\"重点\",\"tags\":[\"Rust\"]}]", CANDIDATES)
+                        .get(0).getTags());
+        assertThrows(DigestInvalidException.class,
+                () -> custom.validate("[{\"ids\":[1],\"point\":\"重点\",\"tags\":[\"开源项目\"]}]", CANDIDATES));
+    }
 
     @Test
     void validate_acceptsWellFormedOutput_andFillsStoriesFromCandidates() {
@@ -128,7 +139,7 @@ class DigestValidatorTest {
                 () -> validator.validate("[{\"ids\":[1],\"point\":\"重点\",\"tags\":[]}]", CANDIDATES));
         assertThrows(DigestInvalidException.class,
                 () -> validator.validate("[{\"ids\":[1],\"point\":\"重点\",\"tags\":[\"科技\"]}]", CANDIDATES));
-        // 已下线的主题（Java 后端、前端）也算约定以外
+        // 白名单以外的主题（如未启用的 Java 后端、前端）非法
         assertThrows(DigestInvalidException.class,
                 () -> validator.validate("[{\"ids\":[1],\"point\":\"重点\",\"tags\":[\"前端\"]}]", CANDIDATES));
         // 多了空格的变体也算约定以外
