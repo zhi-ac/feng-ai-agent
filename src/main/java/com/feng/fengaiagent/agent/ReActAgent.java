@@ -1,5 +1,6 @@
 package com.feng.fengaiagent.agent;
 
+import com.feng.fengaiagent.agent.model.AgentState;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.extern.slf4j.Slf4j;
@@ -37,14 +38,21 @@ public abstract class ReActAgent extends BaseAgent {
         try {
             // 先思考
             boolean shouldAct = think();
+            if (getState() == AgentState.ERROR) {
+                // 思考阶段已经出错，停止，不再继续行动
+                return "思考出错：" + getLastError();
+            }
             if (!shouldAct) {
+                // 模型没有调用工具：它的文字回答就是最终结论
                 return "思考完成 - 无需行动";
             }
             // 再行动
             return act();
         } catch (Exception e) {
-            // 记录异常日志
-            e.printStackTrace();
+            // 记录异常日志，状态改为出错，由执行循环停止后续步骤
+            log.error("步骤执行失败", e);
+            setState(AgentState.ERROR);
+            setLastError(e.getMessage());
             return "步骤执行失败：" + e.getMessage();
         }
     }

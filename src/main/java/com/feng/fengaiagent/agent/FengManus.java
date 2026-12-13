@@ -5,12 +5,17 @@ import com.feng.fengaiagent.advisor.MyLoggerAdvisor;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.tool.ToolCallback;
+import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
 
 /**
  * 风风儿的 AI 超级智能体（拥有自主规划能力，可以直接使用）
+ * <p>
+ * 原型作用域：每次向 Spring 索取都新建一个实例。
+ * 智能体内部保存着本次任务的对话记录和运行状态，不能让多个请求共用同一个实例，否则对话记录会混在一起。
  */
 @Component
+@Scope("prototype")
 public class FengManus extends ToolCallAgent {
 
     public FengManus(ToolCallback[] allTools, ChatModel dashscopeChatModel) {

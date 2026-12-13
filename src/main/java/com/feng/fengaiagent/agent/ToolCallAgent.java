@@ -3,6 +3,7 @@ package com.feng.fengaiagent.agent;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
 import com.alibaba.cloud.ai.dashscope.chat.DashScopeChatOptions;
+import com.feng.fengaiagent.agent.event.AgentEvent;
 import com.feng.fengaiagent.agent.model.AgentState;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -91,16 +92,24 @@ public class ToolCallAgent extends ReActAgent {
             log.info(toolCallInfo);
             // 如果不需要调用工具，返回 false
             if (toolCallList.isEmpty()) {
-                // 只有不调用工具时，才需要手动记录助手消息
+                // 模型直接给出文字回答：任务结束，回答本身作为结论（由执行循环取出最后一条助手消息）
                 getMessageList().add(assistantMessage);
+                setState(AgentState.FINISHED);
+                setFinishReason(FinishReason.ANSWER);
                 return false;
             } else {
                 // 需要调用工具时，无需记录助手消息，因为调用工具时会自动记录
+                // 模型在调用工具前后附带的文字，作为"想法"展示给用户
+                if (StrUtil.isNotBlank(result)) {
+                    fire(new AgentEvent.Thought(result));
+                }
                 return true;
             }
         } catch (Exception e) {
+            // 调用模型出错：状态改为出错，执行循环会停止后续步骤并告知用户
             log.error(getName() + "的思考过程遇到了问题：" + e.getMessage());
-            getMessageList().add(new AssistantMessage("处理时遇到了错误：" + e.getMessage()));
+            setState(AgentState.ERROR);
+            setLastError(e.getMessage());
             return false;
         }
     }
@@ -121,17 +130,31 @@ public class ToolCallAgent extends ReActAgent {
         // 记录消息上下文，conversationHistory 已经包含了助手消息和工具调用返回的结果
         setMessageList(toolExecutionResult.conversationHistory());
         ToolResponseMessage toolResponseMessage = (ToolResponseMessage) CollUtil.getLast(toolExecutionResult.conversationHistory());
+        // 工具调用列表与返回结果按顺序一一对应，用调用参数做结果归一化
+        List<AssistantMessage.ToolCall> toolCallList = toolCallChatResponse.getResult().getOutput().getToolCalls();
+        StringBuilder results = new StringBuilder();
+        List<ToolResponseMessage.ToolResponse> responses = toolResponseMessage.getResponses();
+        for (int i = 0; i < responses.size(); i++) {
+            ToolResponseMessage.ToolResponse response = responses.get(i);
+            String arguments = i < toolCallList.size() ? toolCallList.get(i).arguments() : "";
+            ToolResultFormatter.ToolResult formatted = ToolResultFormatter.format(response.name(), arguments, response.responseData());
+            // 把归一化后的结果作为事件报告给监听器
+            fire(new AgentEvent.Tool(response.name(), formatted.label(), formatted.success(),
+                    formatted.summary(), formatted.detail(), formatted.artifacts()));
+            if (results.length() > 0) {
+                results.append("\n");
+            }
+            results.append("工具 ").append(response.name()).append(" 返回的结果：").append(response.responseData());
+        }
         // 判断是否调用了终止工具
-        boolean terminateToolCalled = toolResponseMessage.getResponses().stream()
+        boolean terminateToolCalled = responses.stream()
                 .anyMatch(response -> response.name().equals("doTerminate"));
         if (terminateToolCalled) {
             // 任务结束，更改状态
             setState(AgentState.FINISHED);
+            setFinishReason(FinishReason.TERMINATE);
         }
-        String results = toolResponseMessage.getResponses().stream()
-                .map(response -> "工具 " + response.name() + " 返回的结果：" + response.responseData())
-                .collect(Collectors.joining("\n"));
-        log.info(results);
-        return results;
+        log.info(results.toString());
+        return results.toString();
     }
 }

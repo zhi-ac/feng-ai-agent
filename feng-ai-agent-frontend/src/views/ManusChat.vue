@@ -19,32 +19,123 @@
     </div>
 
     <div class="chat-messages" ref="messagesRef">
-      <div
-        v-for="(msg, index) in messages"
-        :key="index"
-        :class="['message', msg.role]"
-      >
-        <div class="msg-avatar">
-          <template v-if="msg.role === 'user'">
+      <template v-for="(msg, index) in messages" :key="index">
+        <!-- 用户消息 -->
+        <div v-if="msg.type === 'user'" class="message user">
+          <div class="msg-avatar">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="18" height="18">
               <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"/>
             </svg>
-          </template>
-          <template v-else>
+          </div>
+          <div class="msg-bubble">
+            <span class="text">{{ msg.content }}</span>
+          </div>
+        </div>
+
+        <!-- 智能体的想法 -->
+        <div v-else-if="msg.type === 'thought'" class="message assistant">
+          <div class="msg-avatar">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="18" height="18">
               <path d="M12 2a4 4 0 0 1 4 4c0 1.95-1.4 3.58-3.25 3.93L12 22l-.75-12.07A4.001 4.001 0 0 1 12 2z"/>
               <circle cx="12" cy="6" r="1"/>
               <path d="M5.5 12.5l2-1M18.5 12.5l-2-1M7 17l2-1.5M17 17l-2-1.5"/>
             </svg>
-          </template>
+          </div>
+          <div class="msg-bubble thought">
+            <span class="event-tag">想法</span>
+            <span class="text">{{ msg.text }}</span>
+          </div>
+        </div>
+
+        <!-- 工具调用结果 -->
+        <div v-else-if="msg.type === 'tool'" class="message assistant">
+          <div class="msg-avatar">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="18" height="18">
+              <path d="M12 2a4 4 0 0 1 4 4c0 1.95-1.4 3.58-3.25 3.93L12 22l-.75-12.07A4.001 4.001 0 0 1 12 2z"/>
+              <circle cx="12" cy="6" r="1"/>
+              <path d="M5.5 12.5l2-1M18.5 12.5l-2-1M7 17l2-1.5M17 17l-2-1.5"/>
+            </svg>
+          </div>
+          <div class="msg-bubble tool" :class="msg.success ? 'ok' : 'bad'">
+            <div class="tool-head">
+              <span class="step-label">
+                <span class="step-num">{{ msg.step }}</span>
+                STEP
+              </span>
+              <span class="tool-name">{{ msg.label }}</span>
+              <span class="status">{{ msg.success ? '成功' : '失败' }}</span>
+            </div>
+            <div class="tool-summary">{{ msg.summary }}</div>
+            <div v-if="(msg.artifacts || []).length" class="artifacts">
+              <a
+                v-for="file in msg.artifacts"
+                :key="file.path"
+                class="file-link"
+                :href="downloadUrl(file.path)"
+              >
+                {{ file.name }}
+              </a>
+            </div>
+            <button v-if="msg.detail" class="toggle" @click="msg.expanded = !msg.expanded">
+              {{ msg.expanded ? '收起详情' : '查看详情' }}
+            </button>
+            <pre v-if="msg.expanded" class="detail">{{ msg.detail }}</pre>
+          </div>
+        </div>
+
+        <!-- 任务完成 -->
+        <div v-else-if="msg.type === 'finish'" class="message assistant">
+          <div class="msg-avatar">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="18" height="18">
+              <path d="M12 2a4 4 0 0 1 4 4c0 1.95-1.4 3.58-3.25 3.93L12 22l-.75-12.07A4.001 4.001 0 0 1 12 2z"/>
+              <circle cx="12" cy="6" r="1"/>
+              <path d="M5.5 12.5l2-1M18.5 12.5l-2-1M7 17l2-1.5M17 17l-2-1.5"/>
+            </svg>
+          </div>
+          <div class="msg-bubble finish" :class="{ warn: msg.summaryFailed }">
+            <div class="finish-head">
+              结论
+              <span class="steps">共 {{ msg.steps }} 步</span>
+            </div>
+            <div class="text">{{ msg.summary }}</div>
+            <div v-if="(msg.artifacts || []).length" class="artifacts">
+              <div class="artifacts-title">生成的文件</div>
+              <a
+                v-for="file in msg.artifacts"
+                :key="file.path"
+                class="download-btn"
+                :href="downloadUrl(file.path)"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14">
+                  <path d="M12 3v12M6 11l6 6 6-6M4 21h16"/>
+                </svg>
+                下载 {{ file.name }}
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <!-- 运行出错 -->
+        <div v-else-if="msg.type === 'fail'" class="message assistant">
+          <div class="msg-bubble fail">
+            <span class="event-tag">出错</span>
+            <span class="text">{{ msg.message }}</span>
+          </div>
+        </div>
+      </template>
+
+      <!-- 正在执行时的提示 -->
+      <div v-if="loading" class="message assistant working">
+        <div class="msg-avatar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="18" height="18">
+            <path d="M12 2a4 4 0 0 1 4 4c0 1.95-1.4 3.58-3.25 3.93L12 22l-.75-12.07A4.001 4.001 0 0 1 12 2z"/>
+            <circle cx="12" cy="6" r="1"/>
+            <path d="M5.5 12.5l2-1M18.5 12.5l-2-1M7 17l2-1.5M17 17l-2-1.5"/>
+          </svg>
         </div>
         <div class="msg-bubble">
-          <span v-if="msg.step" class="step-label">
-            <span class="step-num">{{ msg.step }}</span>
-            STEP
-          </span>
-          <span v-html="renderContent(msg.content)"></span>
-          <span v-if="msg.loading" class="cursor">▌</span>
+          <span class="working-text">正在执行任务</span>
+          <span class="cursor">▌</span>
         </div>
       </div>
     </div>
@@ -76,8 +167,9 @@ const inputText = ref('')
 const loading = ref(false)
 const messagesRef = ref(null)
 let eventSource = null
-let currentStepIndex = -1
 let stepCount = 0
+// 是否已收到结束事件（完成或出错），用来区分"正常结束"和"连接中断"
+let finished = false
 
 onUnmounted(() => {
   if (eventSource) {
@@ -94,45 +186,62 @@ function scrollToBottom() {
   })
 }
 
-function renderContent(content) {
-  return content.replace(/\n/g, '<br/>')
+function downloadUrl(path) {
+  return `${getApiBaseUrl()}/api/ai/manus/files/download?path=${encodeURIComponent(path)}`
+}
+
+function pushAssistant(message) {
+  stepCount++
+  messages.value.push({ ...message, step: stepCount })
+  scrollToBottom()
+}
+
+function listen(name, handler) {
+  eventSource.addEventListener(name, (event) => {
+    let data
+    try {
+      data = JSON.parse(event.data)
+    } catch (e) {
+      return
+    }
+    handler(data)
+  })
 }
 
 async function sendMessage() {
   const text = inputText.value.trim()
   if (!text || loading.value) return
 
-  messages.value.push({ role: 'user', content: text })
+  messages.value.push({ type: 'user', content: text })
   inputText.value = ''
   loading.value = true
   stepCount = 0
-  currentStepIndex = -1
+  finished = false
 
   const params = new URLSearchParams({ message: text })
 
   eventSource = new EventSource(`${getApiBaseUrl()}/api/ai/manus/chat?${params.toString()}`)
 
-  eventSource.onmessage = (event) => {
-    const data = event.data
-    if (!data) return
-
-    if (currentStepIndex >= 0) {
-      messages.value[currentStepIndex].loading = false
-    }
-
-    stepCount++
-    messages.value.push({ role: 'assistant', content: data, loading: true, step: stepCount })
-    currentStepIndex = messages.value.length - 1
-    scrollToBottom()
-  }
+  // 按事件类型分别处理，事件名与后端约定
+  listen('thought', (data) => pushAssistant({ type: 'thought', text: data.text }))
+  listen('tool', (data) => pushAssistant({ type: 'tool', expanded: false, ...data }))
+  listen('finish', (data) => {
+    finished = true
+    pushAssistant({ type: 'finish', ...data })
+  })
+  listen('fail', (data) => {
+    finished = true
+    pushAssistant({ type: 'fail', message: data.message })
+  })
 
   eventSource.onerror = () => {
-    if (currentStepIndex >= 0) {
-      messages.value[currentStepIndex].loading = false
-    }
-    loading.value = false
     eventSource.close()
     eventSource = null
+    loading.value = false
+    if (!finished) {
+      stepCount++
+      messages.value.push({ type: 'fail', step: stepCount, message: '连接中断，任务没有完成，请重新发送。' })
+    }
     scrollToBottom()
   }
 }
@@ -140,6 +249,9 @@ async function sendMessage() {
 
 <style scoped>
 .chat-page {
+  --ok: #4ade80;
+  --bad: #ff6b81;
+  --warn: #ffb86b;
   display: flex;
   flex-direction: column;
   height: 100vh;
@@ -255,7 +367,7 @@ async function sendMessage() {
   padding: 1.5rem 1.25rem;
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
+  gap: 0.9rem;
   position: relative;
   z-index: 1;
 }
@@ -323,7 +435,28 @@ async function sendMessage() {
   border-bottom-left-radius: 4px;
 }
 
-/* ── Step Label ── */
+/* 所有内容按纯文字显示，保留换行 */
+.text {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* ── Thought ── */
+.msg-bubble.thought {
+  background: transparent;
+  border-style: dashed;
+  color: var(--text-secondary);
+  padding: 0.5rem 0.9rem;
+}
+
+/* ── Tool ── */
+.tool-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.4rem;
+}
+
 .step-label {
   display: inline-flex;
   align-items: center;
@@ -333,7 +466,6 @@ async function sendMessage() {
   font-weight: 700;
   letter-spacing: 0.15em;
   color: var(--manus-primary);
-  margin-bottom: 0.5rem;
   padding: 0.2rem 0.55rem;
   background: rgba(0, 229, 255, 0.08);
   border: 1px solid rgba(0, 229, 255, 0.15);
@@ -346,11 +478,170 @@ async function sendMessage() {
   font-weight: 800;
 }
 
+.tool-name {
+  font-weight: 600;
+}
+
+.status {
+  margin-left: auto;
+  font-size: 0.7rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid transparent;
+}
+
+.msg-bubble.tool.ok .status {
+  color: var(--ok);
+  border-color: rgba(74, 222, 128, 0.35);
+}
+
+.msg-bubble.tool.bad {
+  border-color: rgba(255, 107, 129, 0.45);
+}
+
+.msg-bubble.tool.bad .status {
+  color: var(--bad);
+  border-color: rgba(255, 107, 129, 0.45);
+}
+
+.tool-summary {
+  color: var(--text-primary);
+}
+
+.toggle {
+  margin-top: 0.4rem;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--manus-primary);
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.toggle:hover {
+  text-decoration: underline;
+}
+
+.detail {
+  margin: 0.4rem 0 0;
+  padding: 0.6rem 0.75rem;
+  max-height: 260px;
+  overflow: auto;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  font-family: var(--font-body);
+  font-size: 0.78rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* ── Artifacts ── */
+.artifacts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+}
+
+.artifacts-title {
+  width: 100%;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  letter-spacing: 0.05em;
+}
+
+.file-link,
+.download-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.25rem 0.7rem;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  text-decoration: none;
+  color: var(--manus-primary);
+  background: rgba(0, 229, 255, 0.08);
+  border: 1px solid rgba(0, 229, 255, 0.2);
+  transition: all 0.25s ease;
+}
+
+.file-link:hover,
+.download-btn:hover {
+  background: rgba(0, 229, 255, 0.16);
+  box-shadow: 0 0 14px var(--manus-glow-soft);
+}
+
+/* ── Finish ── */
+.msg-bubble.finish {
+  border-color: rgba(0, 229, 255, 0.3);
+  box-shadow: 0 0 20px var(--manus-glow-soft);
+}
+
+.finish-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 600;
+  font-size: 0.85rem;
+  color: var(--manus-primary);
+  margin-bottom: 0.3rem;
+}
+
+.steps {
+  font-size: 0.7rem;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.msg-bubble.finish.warn {
+  border-color: rgba(255, 184, 107, 0.5);
+}
+
+.msg-bubble.finish.warn .finish-head {
+  color: var(--warn);
+}
+
+.download-btn {
+  font-weight: 600;
+}
+
+/* ── Fail ── */
+.msg-bubble.fail {
+  border-color: rgba(255, 107, 129, 0.5);
+  box-shadow: 0 0 16px rgba(255, 107, 129, 0.12);
+}
+
+.msg-bubble.fail .event-tag {
+  color: var(--bad);
+  border-color: rgba(255, 107, 129, 0.45);
+}
+
+/* ── Working ── */
+.working-text {
+  color: var(--text-secondary);
+  margin-right: 0.3rem;
+}
+
 .cursor {
   animation: blink 1s step-end infinite;
   color: var(--manus-primary);
   font-weight: 300;
   text-shadow: 0 0 8px var(--manus-glow);
+}
+
+.event-tag {
+  display: inline-block;
+  margin-right: 0.45rem;
+  padding: 0 0.4rem;
+  font-size: 0.65rem;
+  border-radius: 4px;
+  border: 1px solid var(--border-glow);
+  color: var(--text-muted);
+  vertical-align: middle;
 }
 
 @keyframes blink {
