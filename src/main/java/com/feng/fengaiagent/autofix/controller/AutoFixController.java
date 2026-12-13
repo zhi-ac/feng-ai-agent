@@ -8,6 +8,7 @@ import com.feng.fengaiagent.autofix.mock.RunIds;
 import com.feng.fengaiagent.autofix.model.FixTicket;
 import com.feng.fengaiagent.autofix.mock.TicketQueue;
 import com.feng.fengaiagent.autofix.service.VerifyService;
+import com.feng.fengaiagent.shared.AppPaths;
 import jakarta.annotation.Resource;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -49,6 +50,9 @@ public class AutoFixController {
 
     @Resource
     private MockDataInitializer mockDataInitializer;
+
+    @Resource
+    private AppPaths appPaths;
 
     /**
      * 开始一次运行：领一张单子并处理到"等待人工确认"，过程事件流式推送
@@ -123,7 +127,7 @@ public class AutoFixController {
      */
     @GetMapping(value = "/screenshot", produces = MediaType.IMAGE_PNG_VALUE)
     public ResponseEntity<byte[]> screenshot(@RequestParam String path) throws IOException {
-        Path dir = AutofixPaths.screenshotDir(AutofixPaths.DEFAULT_BASE).toAbsolutePath().normalize();
+        Path dir = AutofixPaths.screenshotDir(AutofixPaths.base(appPaths.tmpPath())).toAbsolutePath().normalize();
         Path file = Path.of(path).toAbsolutePath().normalize();
         if (!file.startsWith(dir) || !Files.isRegularFile(file)) {
             return ResponseEntity.notFound().build();
@@ -140,7 +144,7 @@ public class AutoFixController {
         if (entry == null) {
             return ResponseEntity.notFound().build();
         }
-        Path file = AutofixPaths.logDir(AutofixPaths.DEFAULT_BASE).resolve(entry.getLogFile());
+        Path file = AutofixPaths.logDir(AutofixPaths.base(appPaths.tmpPath())).resolve(entry.getLogFile());
         if (!Files.isRegularFile(file)) {
             return ResponseEntity.notFound().build();
         }

@@ -31,10 +31,17 @@ server:
   port: 8123
   servlet:
     context-path: /api
-# 应用数据目录：用户设置等需要持久化的数据（区别于 tmp/ 的可丢弃生成物）
-# 上线时改指持久化卷，例如 /var/lib/feng-ai-agent，否则容器重建会丢设置
+# 应用目录，两个都可以按部署环境修改
+# 临时目录：可以丢弃、能重新生成的文件（PDF、下载、截图、简报、示例代码）
+# 数据目录：用户设置等需要持久化的数据
+# 上线时把数据目录改指持久化卷，例如 /var/lib/feng-ai-agent/data，否则容器重建会丢设置
 app:
+  tmp-dir: ${user.dir}/tmp
   data-dir: ${user.dir}/data
+# 超级智能体
+manus:
+  # 生成对话摘要（上下文压缩）用的模型，比主模型便宜
+  compressor-model: qwen-turbo
 # springdoc-openapi config
 springdoc:
   swagger-ui:

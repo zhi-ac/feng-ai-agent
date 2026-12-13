@@ -1,6 +1,6 @@
 package com.feng.fengaiagent.manus.web;
 
-import com.feng.fengaiagent.constant.FileConstant;
+import com.feng.fengaiagent.shared.AppPaths;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.ContentDisposition;
@@ -17,7 +17,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 
 /**
  * AI 超级智能体产生的文件的下载接口。
@@ -27,9 +26,15 @@ import java.nio.file.Paths;
 @RequestMapping("/ai/manus/files")
 public class ManusFileController {
 
+    private final AppPaths appPaths;
+
+    public ManusFileController(AppPaths appPaths) {
+        this.appPaths = appPaths;
+    }
+
     @GetMapping("/download")
     public ResponseEntity<Resource> download(@RequestParam("path") String path) throws IOException {
-        Path target = resolveInsideFileRoot(path);
+        Path target = resolveInsideFileRoot(appPaths.tmpPath(), path);
         if (target == null) {
             return ResponseEntity.notFound().build();
         }
@@ -46,12 +51,14 @@ public class ManusFileController {
 
     /**
      * 把相对路径换算成临时目录下的实际文件；不在临时目录内、或文件不存在时返回 null
+     *
+     * @param root 临时目录
      */
-    static Path resolveInsideFileRoot(String relativePath) throws IOException {
+    static Path resolveInsideFileRoot(Path root, String relativePath) throws IOException {
         if (relativePath == null || relativePath.isBlank() || relativePath.startsWith("/") || relativePath.startsWith("\\")) {
             return null;
         }
-        Path root = Paths.get(FileConstant.FILE_SAVE_DIR).toAbsolutePath().normalize();
+        root = root.toAbsolutePath().normalize();
         // normalize 会消掉路径里的 ".."，之后再判断是否仍在临时目录内
         Path target = root.resolve(relativePath).toAbsolutePath().normalize();
         if (!target.startsWith(root) || !Files.isRegularFile(target)) {

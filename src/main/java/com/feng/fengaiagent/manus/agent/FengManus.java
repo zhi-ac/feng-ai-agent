@@ -6,6 +6,7 @@ import com.feng.fengaiagent.manus.tool.ToolResultFormatter;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.tool.ToolCallback;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
 
@@ -19,7 +20,8 @@ import org.springframework.stereotype.Component;
 @Scope("prototype")
 public class FengManus extends ToolCallAgent {
 
-    public FengManus(ToolCallback[] allTools, ChatModel dashscopeChatModel, ToolResultFormatter resultFormatter) {
+    public FengManus(ToolCallback[] allTools, ChatModel dashscopeChatModel, ToolResultFormatter resultFormatter,
+                     @Value("${manus.compressor-model}") String compressorModel) {
         super(allTools, resultFormatter);
         this.setName("FengManus");
         // 你是 FengManus，一个全能的 AI 助手，旨在解决用户提出的任何任务。你拥有多种工具可供调用，能够高效地完成复杂的请求
@@ -49,10 +51,10 @@ public class FengManus extends ToolCallAgent {
                 .build();
         this.setChatClient(chatClient);
 
-        // 初始化压缩专用 ChatClient（使用更便宜的 qwen-turbo 模型生成摘要）
+        // 初始化压缩专用 ChatClient（使用配置的便宜模型生成摘要，默认 qwen-turbo）
         ChatClient compressorChatClient = ChatClient.builder(dashscopeChatModel)
                 .defaultOptions(DashScopeChatOptions.builder()
-                        .withModel("qwen-turbo")
+                        .withModel(compressorModel)
                         .build())
                 .build();
         this.getContextManager().setCompressorChatClient(compressorChatClient);

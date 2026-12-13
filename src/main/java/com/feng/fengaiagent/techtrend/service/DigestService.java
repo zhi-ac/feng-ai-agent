@@ -1,14 +1,12 @@
 package com.feng.fengaiagent.techtrend.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.feng.fengaiagent.constant.FileConstant;
 import com.feng.fengaiagent.techtrend.model.Digest;
 import com.feng.fengaiagent.techtrend.model.DigestItem;
 import com.feng.fengaiagent.techtrend.model.RawItem;
 import com.feng.fengaiagent.techtrend.model.Topic;
 import com.feng.fengaiagent.techtrend.source.TrendSource;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -22,13 +20,10 @@ import java.util.List;
  * 简报服务：生成、读取、重新生成
  * <p>
  * 每天一个文件。任何一步出错，本次生成失败，不写文件，由人点"重新生成"。
+ * 在模块配置类 TechTrendConfig 里创建。
  */
 @Slf4j
-@Service
 public class DigestService {
-
-    /** 简报文件的目录，每天一个文件：日期.json */
-    public static final Path DEFAULT_DIGEST_DIR = Path.of(FileConstant.FILE_SAVE_DIR, "tech-trend");
 
     private final CandidateCollector collector;
 

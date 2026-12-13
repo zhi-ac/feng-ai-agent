@@ -13,6 +13,7 @@ import com.feng.fengaiagent.autofix.service.EvidenceValidator;
 import com.feng.fengaiagent.autofix.service.LogCollectService;
 import com.feng.fengaiagent.autofix.service.TicketClaimService;
 import com.feng.fengaiagent.autofix.service.VerifyService;
+import com.feng.fengaiagent.shared.AppPaths;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.model.ChatModel;
@@ -27,8 +28,8 @@ import org.springframework.context.annotation.Configuration;
 public class AutoFixConfig {
 
     @Bean
-    public TicketQueue ticketQueue() {
-        return new TicketQueue(AutofixPaths.DEFAULT_BASE);
+    public TicketQueue ticketQueue(AppPaths appPaths) {
+        return new TicketQueue(AutofixPaths.base(appPaths.tmpPath()));
     }
 
     @Bean
@@ -37,13 +38,13 @@ public class AutoFixConfig {
     }
 
     @Bean
-    public MockLogService mockLogService() {
-        return new MockLogService(AutofixPaths.DEFAULT_BASE);
+    public MockLogService mockLogService(AppPaths appPaths) {
+        return new MockLogService(AutofixPaths.base(appPaths.tmpPath()));
     }
 
     @Bean
-    public ScenarioRunner scenarioRunner() {
-        return new ScenarioRunner(AutofixPaths.DEFAULT_BASE);
+    public ScenarioRunner scenarioRunner(AppPaths appPaths) {
+        return new ScenarioRunner(AutofixPaths.base(appPaths.tmpPath()));
     }
 
     @Bean

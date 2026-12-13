@@ -1,9 +1,10 @@
 package com.feng.fengaiagent.manus.tool;
 
 import com.feng.fengaiagent.manus.agent.event.AgentEvent;
-import com.feng.fengaiagent.constant.FileConstant;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.List;
 
@@ -14,25 +15,27 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ToolResultFormatterTest {
 
-    private static final String TMP_DIR = FileConstant.FILE_SAVE_DIR;
+    // 用临时目录代替项目的 tmp，测试不会碰项目的真实文件
+    @TempDir
+    Path tmpDir;
 
     /**
      * 用全部七个工具创建格式化器，和模块配置里的创建方式一致
      */
-    private static ToolResultFormatter formatter() {
+    private ToolResultFormatter formatter() {
         return new ToolResultFormatter(List.of(
-                new FileOperationTool(TMP_DIR),
+                new FileOperationTool(tmpDir.toString()),
                 new WebSearchTool("test-key"),
                 new WebScrapingTool(),
-                new ResourceDownloadTool(TMP_DIR),
+                new ResourceDownloadTool(tmpDir.toString()),
                 new TerminalOperationTool(),
-                new PDFGenerationTool(TMP_DIR),
+                new PDFGenerationTool(tmpDir.toString()),
                 new TerminateTool()
         ));
     }
 
-    private static String filePath(String dir, String name) {
-        return Paths.get(TMP_DIR, dir, name).toString();
+    private String filePath(String dir, String name) {
+        return Paths.get(tmpDir.toString(), dir, name).toString();
     }
 
     @Test

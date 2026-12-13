@@ -1,6 +1,6 @@
 package com.feng.fengaiagent.manus;
 
-import com.feng.fengaiagent.constant.FileConstant;
+import com.feng.fengaiagent.shared.AppPaths;
 import com.feng.fengaiagent.manus.tool.FileOperationTool;
 import com.feng.fengaiagent.manus.tool.PDFGenerationTool;
 import com.feng.fengaiagent.manus.tool.ResourceDownloadTool;
@@ -28,8 +28,8 @@ import java.util.List;
 public class ManusConfig {
 
     @Bean
-    public FileOperationTool fileOperationTool() {
-        return new FileOperationTool(FileConstant.FILE_SAVE_DIR);
+    public FileOperationTool fileOperationTool(AppPaths appPaths) {
+        return new FileOperationTool(appPaths.tmpDir());
     }
 
     @Bean
@@ -43,8 +43,8 @@ public class ManusConfig {
     }
 
     @Bean
-    public ResourceDownloadTool resourceDownloadTool() {
-        return new ResourceDownloadTool(FileConstant.FILE_SAVE_DIR);
+    public ResourceDownloadTool resourceDownloadTool(AppPaths appPaths) {
+        return new ResourceDownloadTool(appPaths.tmpDir());
     }
 
     @Bean
@@ -53,8 +53,8 @@ public class ManusConfig {
     }
 
     @Bean
-    public PDFGenerationTool pdfGenerationTool() {
-        return new PDFGenerationTool(FileConstant.FILE_SAVE_DIR);
+    public PDFGenerationTool pdfGenerationTool(AppPaths appPaths) {
+        return new PDFGenerationTool(appPaths.tmpDir());
     }
 
     @Bean

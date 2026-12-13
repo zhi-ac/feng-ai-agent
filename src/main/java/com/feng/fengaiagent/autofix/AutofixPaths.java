@@ -1,20 +1,23 @@
 package com.feng.fengaiagent.autofix;
 
-import com.feng.fengaiagent.constant.FileConstant;
-
 import java.nio.file.Path;
 
 /**
  * 自动排障模块的文件目录约定
  * <p>
- * 所有模拟数据都放在 tmp/autofix 下，不碰项目源码。
+ * 所有模拟数据都放在临时目录的 autofix 子目录下，不碰项目源码。
  */
 public final class AutofixPaths {
 
-    /** 默认根目录 */
-    public static final Path DEFAULT_BASE = Path.of(FileConstant.FILE_SAVE_DIR, "autofix");
+    /** autofix 子目录名 */
+    private static final String BASE_DIR_NAME = "autofix";
 
     private AutofixPaths() {
+    }
+
+    /** 模块在临时目录下的根目录 */
+    public static Path base(Path tmpDir) {
+        return tmpDir.resolve(BASE_DIR_NAME);
     }
 
     /** 队列表文件 */
