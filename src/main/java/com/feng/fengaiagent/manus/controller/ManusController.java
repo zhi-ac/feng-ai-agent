@@ -1,4 +1,4 @@
-package com.feng.fengaiagent.manus.web;
+package com.feng.fengaiagent.manus.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.feng.fengaiagent.manus.agent.FengManus;

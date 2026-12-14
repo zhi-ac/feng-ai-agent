@@ -1,4 +1,4 @@
-package com.feng.fengaiagent.loveapp.web;
+package com.feng.fengaiagent.loveapp.controller;
 
 import com.feng.fengaiagent.loveapp.LoveApp;
 import jakarta.annotation.Resource;

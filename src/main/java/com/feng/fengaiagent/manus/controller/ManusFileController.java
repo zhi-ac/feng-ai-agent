@@ -1,4 +1,4 @@
-package com.feng.fengaiagent.manus.web;
+package com.feng.fengaiagent.manus.controller;
 
 import com.feng.fengaiagent.shared.AppPaths;
 import org.springframework.core.io.FileSystemResource;
