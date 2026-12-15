@@ -13,8 +13,13 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.time.ZonedDateTime;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.stream.Stream;
 
 /**
  * 简报服务：生成、读取、重新生成
@@ -96,11 +101,77 @@ public class DigestService {
         return digest;
     }
 
-    private Digest readToday() {
-        Path file = fileOf(digestDir, ZonedDateTime.now(TrendSource.ZONE).toLocalDate().toString());
+    /**
+     * 已有的简报日期，从新到旧。只认文件名是合法日期的文件，别的文件（例如周报目录）忽略
+     */
+    public List<LocalDate> archiveDates() {
+        if (!Files.isDirectory(digestDir)) {
+            return List.of();
+        }
+        List<LocalDate> dates = new ArrayList<>();
+        try (Stream<Path> files = Files.list(digestDir)) {
+            files.filter(Files::isRegularFile)
+                    .map(path -> path.getFileName().toString())
+                    .filter(name -> name.endsWith(".json"))
+                    .map(name -> name.substring(0, name.length() - ".json".length()))
+                    .forEach(name -> {
+                        try {
+                            dates.add(LocalDate.parse(name));
+                        } catch (DateTimeParseException ignored) {
+                            // 不是日报文件，忽略
+                        }
+                    });
+        } catch (IOException e) {
+            throw new UncheckedIOException("列出简报文件失败：" + digestDir, e);
+        }
+        dates.sort(Comparator.reverseOrder());
+        return dates;
+    }
+
+    /**
+     * 读取指定日期的简报；没有这一天返回 null
+     */
+    public Digest read(LocalDate date) {
+        Path file = fileOf(digestDir, date.toString());
         if (!Files.exists(file)) {
             return null;
         }
+        return read(file);
+    }
+
+    /**
+     * 读取指定天数的最近简报，从新到旧。缺的天跳过，不补跑
+     * <p>
+     * 读坏的文件也跳过：一份坏缓存不应该让整个归档和周报功能不可用。
+     * 需要单独读某天时用 {@link #read(LocalDate)}，那个方法遇坏文件会报错。
+     *
+     * @param days 最多取几天
+     */
+    public List<Digest> recentDigests(int days) {
+        List<Digest> digests = new ArrayList<>();
+        for (LocalDate date : archiveDates()) {
+            if (digests.size() >= days) {
+                break;
+            }
+            Digest digest;
+            try {
+                digest = read(date);
+            } catch (UncheckedIOException e) {
+                log.warn("技术动向：读取 {} 的简报失败，归档和周报跳过这一天：{}", date, e.getMessage());
+                continue;
+            }
+            if (digest != null && digest.getItems() != null && !digest.getItems().isEmpty()) {
+                digests.add(digest);
+            }
+        }
+        return digests;
+    }
+
+    private Digest readToday() {
+        return read(ZonedDateTime.now(TrendSource.ZONE).toLocalDate());
+    }
+
+    private Digest read(Path file) {
         try {
             return objectMapper.readValue(Files.readString(file, StandardCharsets.UTF_8), Digest.class);
         } catch (IOException e) {

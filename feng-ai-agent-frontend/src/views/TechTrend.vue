@@ -17,13 +17,21 @@
       </div>
       <div class="header-actions">
         <button class="topics-btn" @click="openSettings">主题设置</button>
-        <button class="regen-btn" :disabled="loading" @click="load(true)">
+        <button v-if="tab !== 'archive'" class="regen-btn" :disabled="loading" @click="regenerate">
           {{ loading ? '生成中…' : '重新生成' }}
         </button>
       </div>
     </header>
 
-    <main class="trend-body">
+    <nav class="tabs">
+      <div class="tabs-inner">
+        <button v-for="t in TABS" :key="t.key" class="tab" :class="{ active: tab === t.key }"
+                @click="switchTab(t.key)">{{ t.label }}</button>
+      </div>
+    </nav>
+
+    <!-- ── 今日 ── -->
+    <main v-if="tab === 'today'" class="trend-body">
       <!-- 主题已改但简报还是旧口径：提示由人决定是否重新生成 -->
       <p v-if="topicsChanged && !loading" class="warn">
         主题已更改。当前简报是按旧主题生成的，点右上角的「重新生成」后生效。
@@ -80,6 +88,120 @@
       </template>
     </main>
 
+    <!-- ── 本周综述 ── -->
+    <main v-else-if="tab === 'weekly'" class="trend-body">
+      <div v-if="loading" class="state">
+        <span class="spinner"></span>
+        <p class="state-title">正在归纳本周的技术动向…</p>
+        <p class="state-sub">要把最近几天的日报再聚合一次，约需半分钟，请不要关闭页面。</p>
+      </div>
+
+      <template v-else>
+        <div v-if="error" class="state error">
+          <p class="state-title">生成失败</p>
+          <p class="state-detail">{{ error }}</p>
+          <p class="state-sub">可以点右上角的「重新生成」再试一次。</p>
+        </div>
+
+        <div v-else-if="weekly === null && !error" class="state">
+          <p class="state-title">日报还不够，暂时归纳不出本周综述</p>
+          <p class="state-sub">
+            周报是把已有的每日简报再聚合一次，至少要积累 {{ MIN_WEEKLY_DAYS }} 天的日报。
+            每天打开一次「今日」页面就会生成当天的简报。
+          </p>
+        </div>
+
+        <template v-else-if="weekly">
+          <p v-if="weeklyTopicsChanged" class="warn">
+            主题已更改。当前综述是按旧主题归纳的，点右上角的「重新生成」后生效。
+          </p>
+          <p class="meta">
+            {{ weekly.week }} · 生成于 {{ formatTime(weekly.generatedAt) }} ·
+            依据 {{ weekly.dates.length }} 天日报（{{ weekly.dates.map(formatDate).join('、') }}） ·
+            共 {{ weekly.items.length }} 条
+          </p>
+          <div v-if="weekly.items.length === 0" class="state">
+            <p class="state-title">这几天没有可归纳的动态</p>
+          </div>
+          <ol v-else class="trend-list">
+            <li v-for="(item, index) in weekly.items" :key="index" class="trend-item">
+              <div class="tags">
+                <span v-for="tag in item.tags" :key="tag" class="tag"
+                      :class="{ 'history-tag': isHistoricalTag(tag) }"
+                      :title="isHistoricalTag(tag) ? '收录这条日报时关注的主题，现已不在关注列表中' : ''">{{ tag }}</span>
+                <span v-for="d in item.dates" :key="d" class="tag date-tag">{{ formatDate(d) }}</span>
+              </div>
+              <p class="point">{{ item.point }}</p>
+              <ul class="stories">
+                <li v-for="story in item.stories" :key="story.url + story.publishedAt" class="story">
+                  <span class="source">{{ story.source }}</span>
+                  <span class="time">{{ formatTime(story.publishedAt) }}</span>
+                  <a class="link" :href="story.url" target="_blank" rel="noopener noreferrer">{{ story.title }}</a>
+                </li>
+              </ul>
+            </li>
+          </ol>
+        </template>
+      </template>
+    </main>
+
+    <!-- ── 归档 ── -->
+    <main v-else class="trend-body">
+      <div v-if="loading" class="state">
+        <span class="spinner"></span>
+        <p class="state-title">正在读取归档…</p>
+      </div>
+
+      <template v-else>
+        <div v-if="error" class="state error">
+          <p class="state-title">读取失败</p>
+          <p class="state-detail">{{ error }}</p>
+        </div>
+
+        <div v-else-if="archiveDates.length === 0" class="state">
+          <p class="state-title">还没有归档</p>
+          <p class="state-sub">打开「今日」页面生成一次简报后，这里就会留下记录。</p>
+        </div>
+
+        <template v-else>
+          <p class="meta">共 {{ archiveDates.length }} 天的简报。点一天查看当天内容。</p>
+          <div class="date-row">
+            <button v-for="d in archiveDates" :key="d" class="date-chip"
+                    :class="{ active: d === selectedDate }" @click="openArchiveDay(d)">{{ formatDate(d) }}</button>
+          </div>
+
+          <template v-if="archiveDigest">
+            <p class="meta archive-meta">
+              {{ archiveDigest.date }} · 生成于 {{ formatTime(archiveDigest.generatedAt) }} ·
+              共 {{ archiveDigest.items.length }} 条
+              <template v-if="archiveDigest.topics && archiveDigest.topics.length">
+                · 主题：{{ archiveDigest.topics.join('、') }}
+              </template>
+            </p>
+            <div v-if="archiveDigest.items.length === 0" class="state">
+              <p class="state-title">这一天没有符合主题的动态</p>
+            </div>
+            <ol v-else class="trend-list">
+              <li v-for="(item, index) in archiveDigest.items" :key="index" class="trend-item">
+                <div class="tags">
+                  <span v-for="tag in item.tags" :key="tag" class="tag">{{ tag }}</span>
+                </div>
+                <p class="point">{{ item.point }}</p>
+                <ul class="stories">
+                  <li v-for="story in item.stories" :key="story.url" class="story">
+                    <span class="source">{{ story.source }}</span>
+                    <span class="time">{{ formatTime(story.publishedAt) }}</span>
+                    <a class="link" :href="story.url" target="_blank" rel="noopener noreferrer">{{ story.title }}</a>
+                  </li>
+                </ul>
+              </li>
+            </ol>
+          </template>
+          <p v-else class="state-sub archive-hint">选择上面的一天查看简报。</p>
+        </template>
+      </template>
+    </main>
+
     <!-- 主题设置弹窗 -->
     <div v-if="settingsOpen" class="modal-mask" @click.self="closeSettings">
       <div class="modal">
@@ -126,12 +248,30 @@
 import { ref, computed, onMounted } from 'vue'
 import request from '../utils/request'
 
-// 生成是一次同步请求，约 30～40 秒，所以这两个请求单独放宽到 180 秒
+// 生成是一次同步请求（日报约 30～40 秒，周报聚合约 15 秒），所以这些请求单独放宽到 180 秒
 const TIMEOUT = 180000
 
+// 和后端 WeeklyService.MIN_DAYS 保持一致，只用于文案
+const MIN_WEEKLY_DAYS = 3
+
+const TABS = [
+  { key: 'today', label: '今日' },
+  { key: 'weekly', label: '本周综述' },
+  { key: 'archive', label: '归档' }
+]
+
+const tab = ref('today')
 const digest = ref(null)
 const loading = ref(false)
 const error = ref('')
+
+// 周报：undefined 表示还没加载过，null 表示后端说"日报还不够"（204）
+const weekly = ref(undefined)
+
+// 归档
+const archiveDates = ref([])
+const archiveDigest = ref(null)
+const selectedDate = ref('')
 
 // 旧文件没有 failedSources 字段，读出来是 undefined，统一成空数组
 const failedSources = computed(() => (digest.value && digest.value.failedSources) || [])
@@ -144,10 +284,20 @@ const topics = ref([])
 const presets = ref([])
 // 旧简报文件没有 topics 字段：它是按当时的约定主题生成的，用初始名兜底展示
 const digestTopics = computed(() => (digest.value && digest.value.topics) || INITIAL_TOPIC_NAMES)
-// 简报的主题快照和当前配置不一致：提示由人点"重新生成"
+// 简报的主题快照和当前配置不一致：提示由人点"重新生成"。归档看的是历史内容，不提示
 const topicsChanged = computed(() => {
+  if (tab.value !== 'today') return false
   if (!digest.value || topics.value.length === 0) return false
   const a = digestTopics.value
+  const b = topics.value.map(t => t.name)
+  return a.length !== b.length || a.some((name, i) => name !== b[i])
+})
+
+// 周报同理：快照里有 topics 字段才比对（旧缓存文件没有这个字段，读出来是 null，跳过）
+const weeklyTopicsChanged = computed(() => {
+  if (tab.value !== 'weekly') return false
+  if (!weekly.value || !weekly.value.topics || topics.value.length === 0) return false
+  const a = weekly.value.topics
   const b = topics.value.map(t => t.name)
   return a.length !== b.length || a.some((name, i) => name !== b[i])
 })
@@ -166,6 +316,22 @@ onMounted(() => {
   load(false)
   loadTopics()
 })
+
+/** 切 Tab：数据还没取到时才加载。周报在"日报还不够"（null）时每次切入都重试——
+    攒够日报后不用刷新页面就能看到综述；后端有缓存时这个请求是秒回的，不花钱 */
+function switchTab(key) {
+  if (tab.value === key || loading.value) return
+  tab.value = key
+  error.value = ''
+  if (key === 'weekly' && !weekly.value) loadWeekly(false)
+  if (key === 'archive' && archiveDates.value.length === 0) loadArchive()
+}
+
+/** 「重新生成」按钮：按当前 Tab 走对应的重新生成 */
+function regenerate() {
+  if (tab.value === 'weekly') return loadWeekly(true)
+  return load(true)
+}
 
 async function loadTopics() {
   try {
@@ -224,6 +390,8 @@ async function saveTopics() {
     const response = await request.put('/ai/tech-trend/topics', draftTopics.value)
     topics.value = response.data
     settingsOpen.value = false
+    // 主题变了，已缓存的周报口径就旧了，下次进入重新取
+    weekly.value = undefined
   } catch (e) {
     // 后端拒绝时不关窗，草稿保留，原因显示在弹窗里
     settingsError.value = describeError(e)
@@ -241,12 +409,70 @@ async function load(regenerate) {
       ? await request.post('/ai/tech-trend/today/regenerate', null, { timeout: TIMEOUT })
       : await request.get('/ai/tech-trend/today', { timeout: TIMEOUT })
     digest.value = response.data
+    if (regenerate) refreshArchiveDates()
   } catch (e) {
     error.value = describeError(e)
     // 首次加载就失败时没有可显示的内容
     if (!regenerate) digest.value = null
   } finally {
     loading.value = false
+  }
+}
+
+async function loadWeekly(regenerate) {
+  if (loading.value) return
+  loading.value = true
+  error.value = ''
+  try {
+    const response = regenerate
+      ? await request.post('/ai/tech-trend/weekly/regenerate', null, { timeout: TIMEOUT })
+      : await request.get('/ai/tech-trend/weekly', { timeout: TIMEOUT })
+    // 204 表示日报还不够，axios 的 data 是空字符串
+    weekly.value = response.status === 204 || !response.data ? null : response.data
+  } catch (e) {
+    error.value = describeError(e)
+    if (!regenerate) weekly.value = null
+  } finally {
+    loading.value = false
+  }
+}
+
+async function loadArchive() {
+  if (loading.value) return
+  loading.value = true
+  error.value = ''
+  try {
+    const response = await request.get('/ai/tech-trend/archive')
+    archiveDates.value = response.data || []
+  } catch (e) {
+    error.value = describeError(e)
+  } finally {
+    loading.value = false
+  }
+}
+
+/** 重新生成日报后，归档日期列表也要跟着更新；失败就静默，不打断当前页面 */
+async function refreshArchiveDates() {
+  if (archiveDates.value.length === 0) return
+  try {
+    const response = await request.get('/ai/tech-trend/archive')
+    archiveDates.value = response.data || []
+  } catch (e) {
+    console.warn('刷新归档日期失败', e)
+  }
+}
+
+async function openArchiveDay(date) {
+  if (selectedDate.value === date) return
+  selectedDate.value = date
+  archiveDigest.value = null
+  error.value = ''
+  try {
+    const response = await request.get(`/ai/tech-trend/archive/${date}`)
+    // 请求发出后又点了别的天：只认最后一次点击的结果
+    if (selectedDate.value === date) archiveDigest.value = response.data
+  } catch (e) {
+    if (selectedDate.value === date) error.value = describeError(e)
   }
 }
 
@@ -260,6 +486,22 @@ function describeError(e) {
 // 后端返回的时间固定是 2026-12-10T13:17:01+08:00 这种格式，直接截取，不受浏览器时区影响
 function formatTime(iso) {
   return iso ? `${iso.slice(5, 10)} ${iso.slice(11, 16)}` : ''
+}
+
+// 归档和周报的日期只有 2026-12-10 这一段，截掉年份
+function formatDate(date) {
+  return date ? date.slice(5) : ''
+}
+
+/**
+ * 是否是"历史主题"标签：不在当前关注主题里的那些。
+ * 周报聚合的是历史日报，12-13 主题收窄之前生成的条目带着「前端」「Java 后端」这类旧标签。
+ * 按用户决定（2026-12-15）保留这些条目并标注为历史主题，所以这里只影响展示样式，不做过滤。
+ * 主题配置还没加载出来时一律返回 false，避免整页标签瞬间变灰。
+ */
+function isHistoricalTag(tag) {
+  if (topics.value.length === 0) return false
+  return !topics.value.some(t => t.name === tag)
 }
 </script>
 
@@ -408,6 +650,49 @@ function formatTime(iso) {
   cursor: not-allowed;
 }
 
+/* ── Tabs ── */
+/* header 高 60px + 1px 下边框，Tab 条贴在它下面一起吸顶。
+   外层全宽铺背景，内层居中限宽，避免吸顶时两侧透出滚动内容 */
+.tabs {
+  position: sticky;
+  top: 61px;
+  z-index: 9;
+  background: rgba(5, 5, 16, 0.8);
+  backdrop-filter: blur(20px);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.tabs-inner {
+  display: flex;
+  gap: 0.35rem;
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 0.55rem 1.25rem;
+}
+
+.tab {
+  padding: 0.4rem 0.85rem;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.tab:hover {
+  color: var(--text-secondary);
+}
+
+.tab.active {
+  border-color: rgba(0, 229, 255, 0.25);
+  background: rgba(0, 229, 255, 0.08);
+  color: var(--manus-primary);
+}
+
 /* ── Body ── */
 .trend-body {
   position: relative;
@@ -421,6 +706,64 @@ function formatTime(iso) {
   font-size: 0.78rem;
   color: var(--text-muted);
   margin-bottom: 1.25rem;
+}
+
+.meta.archive-meta {
+  margin-top: 1.1rem;
+}
+
+.archive-hint {
+  display: block;
+  margin-top: 1.5rem;
+  text-align: center;
+}
+
+/* ── 归档日期选择 ── */
+.date-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.date-chip {
+  padding: 0.32rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.76rem;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.date-chip:hover {
+  border-color: var(--manus-primary);
+  color: var(--manus-primary);
+}
+
+.date-chip.active {
+  border-color: rgba(0, 229, 255, 0.35);
+  background: rgba(0, 229, 255, 0.1);
+  color: var(--manus-primary);
+}
+
+/* 周报条目上的日期角标：和主题标签区分开 */
+.tag.date-tag {
+  color: var(--text-muted);
+  background: rgba(255, 255, 255, 0.04);
+  border-color: var(--border-subtle);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 历史主题标签：这条日报是在主题收窄之前收录的，标签已不在当前关注列表里。
+   用灰色虚线区别于当前主题的青色实心，悬停有说明文字 */
+.tag.history-tag {
+  color: var(--text-muted);
+  background: transparent;
+  border-style: dashed;
+  border-color: var(--border-subtle);
+  cursor: help;
 }
 
 .warn {

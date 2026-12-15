@@ -34,10 +34,11 @@ public class TopicStore {
     /** 归属说明长度上限（字符数），可选 */
     public static final int GUIDANCE_MAX = 100;
 
-    /** 初始主题：仓库已带预设文件，这里只作文件缺失时的重建值；口径沿用 §12.3/§12.6 */
+    /** 初始主题：仓库已带预设文件，这里只作文件缺失时的重建值；口径沿用 §12.3/§12.6/§14.4 */
     public static final List<Topic> INITIAL_TOPICS = List.of(
             new Topic("AI/大模型/Agent", "AI 公司或 AI 工具（如 OpenAI）的模型发布、Agent 产品与研究都算"),
-            new Topic("开源项目", "开源软件的版本发布、安全更新、重要讨论都算"));
+            // 排除口径是评测暴露的缺陷（eval-report §4.3）：模型会把前端迁移、建站实践塞进「开源项目」当兜底筐
+            new Topic("开源项目", "开源软件本身的版本发布、安全更新、重要讨论都算；讲某个网站或项目自己怎么搭建、怎么使用的实践文章不算"));
 
     /** 推荐主题：前端一键添加用；覆盖强弱按现有四源的内容特点标注（§13.3） */
     public static final List<Topic> PRESET_TOPICS = List.of(

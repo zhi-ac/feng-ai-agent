@@ -4,6 +4,8 @@ import com.feng.fengaiagent.techtrend.service.CandidateCollector;
 import com.feng.fengaiagent.techtrend.service.DigestSelector;
 import com.feng.fengaiagent.techtrend.service.DigestService;
 import com.feng.fengaiagent.techtrend.service.TopicStore;
+import com.feng.fengaiagent.techtrend.service.WeeklySelector;
+import com.feng.fengaiagent.techtrend.service.WeeklyService;
 import com.feng.fengaiagent.shared.AppPaths;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.ai.chat.client.ChatClient;
@@ -42,5 +44,23 @@ public class TechTrendConfig {
                                        TopicStore topicStore, ObjectMapper objectMapper, AppPaths appPaths) {
         return new DigestService(candidateCollector, digestSelector, topicStore, objectMapper,
                 appPaths.tmpPath().resolve("tech-trend"));
+    }
+
+    /**
+     * 周报聚合模型调用；和日报用同一个模型
+     */
+    @Bean
+    public WeeklySelector weeklySelector(ChatModel dashscopeChatModel) {
+        return new WeeklySelector(ChatClient.builder(dashscopeChatModel).build(), WeeklySelector.MODEL);
+    }
+
+    /**
+     * 周报服务；周报也是缓存，存在临时目录的 tech-trend/weekly 子目录下
+     */
+    @Bean
+    public WeeklyService weeklyService(DigestService digestService, WeeklySelector weeklySelector,
+                                       TopicStore topicStore, ObjectMapper objectMapper, AppPaths appPaths) {
+        return new WeeklyService(digestService, weeklySelector, topicStore, objectMapper,
+                appPaths.tmpPath().resolve("tech-trend").resolve("weekly"));
     }
 }
