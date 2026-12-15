@@ -54,7 +54,7 @@ public class BugFixState extends AgentState {
     }
 
     public String runId() {
-        return value(RUN_ID, "");
+        return this.<String>value(RUN_ID).orElse("");
     }
 
     /**
@@ -65,46 +65,46 @@ public class BugFixState extends AgentState {
     }
 
     public String logContent() {
-        return value(LOG_CONTENT, "");
+        return this.<String>value(LOG_CONTENT).orElse("");
     }
 
     public String logFile() {
-        return value(LOG_FILE, "");
+        return this.<String>value(LOG_FILE).orElse("");
     }
 
     public int rootCauseAttempts() {
-        return value(ROOT_CAUSE_ATTEMPTS, 0);
+        return this.<Integer>value(ROOT_CAUSE_ATTEMPTS).orElse(0);
     }
 
     public boolean rootCausePassed() {
-        return value(ROOT_CAUSE_PASSED, false);
+        return this.<Boolean>value(ROOT_CAUSE_PASSED).orElse(false);
     }
 
     public int patchAttempts() {
-        return value(PATCH_ATTEMPTS, 0);
+        return this.<Integer>value(PATCH_ATTEMPTS).orElse(0);
     }
 
     public boolean committed() {
-        return value(COMMITTED, false);
+        return this.<Boolean>value(COMMITTED).orElse(false);
     }
 
     public int fixRounds() {
-        return value(FIX_ROUNDS, 1);
+        return this.<Integer>value(FIX_ROUNDS).orElse(1);
     }
 
     public boolean verified() {
-        return value(VERIFIED, false);
+        return this.<Boolean>value(VERIFIED).orElse(false);
     }
 
     public String feedback() {
-        return value(FEEDBACK, "");
+        return this.<String>value(FEEDBACK).orElse("");
     }
 
     /**
      * 终局失败原因，没有失败时为空字符串
      */
     public String failReason() {
-        return value(FAIL_REASON, "");
+        return this.<String>value(FAIL_REASON).orElse("");
     }
 
     /**
@@ -115,6 +115,6 @@ public class BugFixState extends AgentState {
     }
 
     public String outcome() {
-        return value(OUTCOME, "");
+        return this.<String>value(OUTCOME).orElse("");
     }
 }
