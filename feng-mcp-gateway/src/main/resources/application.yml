@@ -1,0 +1,14 @@
+spring:
+  application:
+    name: feng-mcp-gateway
+  profiles:
+    active: sse
+
+server:
+  port: 8128
+
+gateway:
+  # readTextFile 只允许读这个目录下的文本文件
+  tmp-dir: ./tmp
+  # searchImage 的 Pexels 密钥放 application-local.yml（不入库），没配也不影响其他 11 个工具
+  pexels-api-key: ${PEXELS_API_KEY:}
