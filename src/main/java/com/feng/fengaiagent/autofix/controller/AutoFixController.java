@@ -2,6 +2,7 @@ package com.feng.fengaiagent.autofix.controller;
 
 import com.feng.fengaiagent.autofix.AutofixPaths;
 import com.feng.fengaiagent.autofix.agent.BugFixAgent;
+import com.feng.fengaiagent.autofix.agent.BugFixGraphAgent;
 import com.feng.fengaiagent.autofix.mock.MockDataInitializer;
 import com.feng.fengaiagent.autofix.mock.RunIds;
 import com.feng.fengaiagent.autofix.model.FixTicket;
@@ -29,6 +30,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
 
 /**
  * 自动排障接口
@@ -39,6 +41,10 @@ public class AutoFixController {
 
     @Resource
     private BugFixAgent bugFixAgent;
+
+    // 图版本智能体，与 bugFixAgent 并存，由 /run-graph 使用
+    @Resource
+    private BugFixGraphAgent bugFixGraphAgent;
 
     @Resource
     private TicketQueue ticketQueue;
@@ -61,11 +67,41 @@ public class AutoFixController {
      */
     @GetMapping(value = "/run", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter run() {
+        return stream(bugFixAgent::run);
+    }
+
+    /**
+     * 开始一次运行（图版本）：走 LangGraph4j 的状态图，行为与 /run 一致
+     */
+    @GetMapping(value = "/run-graph", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter runGraph() {
+        return stream(bugFixGraphAgent::run);
+    }
+
+    /**
+     * 导出图版本的流程定义（Mermaid 源码），前端渲染成流程图
+     */
+    @GetMapping(value = "/graph", produces = MediaType.TEXT_PLAIN_VALUE)
+    public String graph() {
+        return bugFixGraphAgent.graphDiagram();
+    }
+
+    /**
+     * 一次运行怎么跑：拿到本次运行编号和事件出口，返回运行结果
+     */
+    private interface RunAction {
+        BugFixAgent.RunReport run(String runId, Consumer<BugFixAgent.FixEvent> onEvent);
+    }
+
+    /**
+     * 把一次运行接成流式连接。两个入口共用这段，差别只在用哪个智能体。
+     */
+    private SseEmitter stream(RunAction action) {
         SseEmitter emitter = new SseEmitter(600000L);
         String runId = RunIds.next();
         CompletableFuture.runAsync(() -> {
             try {
-                BugFixAgent.RunReport report = bugFixAgent.run(runId, event -> {
+                BugFixAgent.RunReport report = action.run(runId, event -> {
                     try {
                         emitter.send(SseEmitter.event().name("fix-event").data(event));
                     } catch (IOException e) {

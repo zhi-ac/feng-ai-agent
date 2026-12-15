@@ -3,6 +3,8 @@ package com.feng.fengaiagent.autofix.config;
 import com.feng.fengaiagent.advisor.MyLoggerAdvisor;
 import com.feng.fengaiagent.autofix.AutofixPaths;
 import com.feng.fengaiagent.autofix.agent.BugFixAgent;
+import com.feng.fengaiagent.autofix.agent.BugFixGraphAgent;
+import com.feng.fengaiagent.autofix.agent.FixModelGateway;
 import com.feng.fengaiagent.autofix.mock.MockDataInitializer;
 import com.feng.fengaiagent.autofix.mock.MockLogService;
 import com.feng.fengaiagent.autofix.mock.MockTicketSystem;
@@ -87,10 +89,39 @@ public class AutoFixConfig {
                                    LogCollectService logCollectService, EvidenceValidator evidenceValidator,
                                    CodeFixService codeFixService, VerifyService verifyService,
                                    ChatModel dashscopeChatModel) {
-        ChatClient chatClient = ChatClient.builder(dashscopeChatModel)
+        return new BugFixAgent(ticketQueue, ticketClaimService, logCollectService, evidenceValidator,
+                codeFixService, verifyService, autofixChatClient(dashscopeChatModel));
+    }
+
+    /**
+     * 模型出口：图版本智能体通过它问模型
+     */
+    @Bean
+    public FixModelGateway fixModelGateway(ChatModel dashscopeChatModel) {
+        return new FixModelGateway(autofixChatClient(dashscopeChatModel));
+    }
+
+    /**
+     * 自动排障智能体的图版本，与 {@link BugFixAgent} 并存
+     */
+    @Bean
+    public BugFixGraphAgent bugFixGraphAgent(TicketQueue ticketQueue, TicketClaimService ticketClaimService,
+                                             LogCollectService logCollectService, EvidenceValidator evidenceValidator,
+                                             CodeFixService codeFixService, VerifyService verifyService,
+                                             FixModelGateway fixModelGateway) {
+        return new BugFixGraphAgent(ticketQueue, ticketClaimService, logCollectService, evidenceValidator,
+                codeFixService, verifyService, fixModelGateway);
+    }
+
+    /**
+     * 本模块共用的对话客户端
+     * <p>
+     * 写成普通方法而不是 @Bean：容器里已经有多处按类型注入 ChatClient，
+     * 再加一个同类型 Bean 会让别处的注入产生歧义。
+     */
+    private static ChatClient autofixChatClient(ChatModel dashscopeChatModel) {
+        return ChatClient.builder(dashscopeChatModel)
                 .defaultAdvisors(new MyLoggerAdvisor())
                 .build();
-        return new BugFixAgent(ticketQueue, ticketClaimService, logCollectService, evidenceValidator,
-                codeFixService, verifyService, chatClient);
     }
 }

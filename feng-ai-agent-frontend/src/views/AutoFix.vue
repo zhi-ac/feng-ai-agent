@@ -18,8 +18,12 @@
       <div class="header-actions">
         <button class="ghost-btn" :disabled="running" @click="loadTickets">刷新</button>
         <button class="ghost-btn danger" :disabled="running" @click="resetData">重置数据</button>
+        <div class="mode-switch" :class="{ disabled: running }">
+          <button :class="{ on: mode === 'classic' }" :disabled="running" @click="mode = 'classic'">原版</button>
+          <button :class="{ on: mode === 'graph' }" :disabled="running" @click="mode = 'graph'">图版</button>
+        </div>
         <button class="run-btn" :disabled="running" @click="startRun">
-          <span v-if="!running">开始运行</span>
+          <span v-if="!running">{{ mode === 'graph' ? '图版运行' : '开始运行' }}</span>
           <span v-else class="loading-text"><span class="spinner"></span>运行中…</span>
         </button>
       </div>
@@ -27,6 +31,18 @@
 
     <main class="body">
       <p class="flow-meta">领单 → 拿日志 → 找原因 → 改代码 → 验证截图 → 人工确认 → 流转单子</p>
+
+      <section class="panel graph-panel">
+        <div class="block-head">
+          <h3>流程图（LangGraph4j 状态图）</h3>
+          <button class="ghost-btn small" @click="toggleGraph">{{ graphOpen ? '收起' : '展开' }}</button>
+        </div>
+        <div v-if="graphOpen" class="graph-box">
+          <div v-if="graphError" class="empty">{{ graphError }}</div>
+          <div v-else-if="graphSvg" class="mermaid-svg" v-html="graphSvg"></div>
+          <div v-else class="empty">正在加载流程图…</div>
+        </div>
+      </section>
 
       <div class="layout">
         <section class="panel">
@@ -186,6 +202,11 @@ export default {
       comment: '',
       stages: STAGES,
       currentStage: null,
+      // 'classic' 走原来的 BugFixAgent；'graph' 走 LangGraph4j 图版本（BugFixGraphAgent）
+      mode: 'classic',
+      graphOpen: false,
+      graphSvg: '',
+      graphError: '',
     }
   },
   methods: {
@@ -239,7 +260,9 @@ export default {
       this.running = true
       this.events = []
       this.currentStage = null
-      const source = new EventSource(`${BASE}/run`)
+      // 图版走 /run-graph（LangGraph4j 状态图），原版走 /run；两者的 SSE 事件格式完全一致
+      const endpoint = this.mode === 'graph' ? '/run-graph' : '/run'
+      const source = new EventSource(BASE + endpoint)
       source.addEventListener('fix-event', (message) => {
         const event = JSON.parse(message.data)
         this.events.push(event)
@@ -294,6 +317,24 @@ export default {
         await this.loadTickets()
       } catch (error) {
         alert('重置失败：' + error.message)
+      }
+    },
+    toggleGraph() {
+      this.graphOpen = !this.graphOpen
+      if (this.graphOpen && !this.graphSvg && !this.graphError) this.renderGraph()
+    },
+    async renderGraph() {
+      try {
+        // 后端 /graph 返回 LangGraph4j 导出的 Mermaid 源码
+        const response = await request('/graph')
+        const source = (await response.text()).trim()
+        // 动态加载 mermaid：只有点开流程图面板才会拉这个包
+        const mermaid = (await import('mermaid')).default
+        mermaid.initialize({ startOnLoad: false, theme: 'dark', securityLevel: 'loose' })
+        const { svg } = await mermaid.render('autofix-graph-' + Date.now(), source)
+        this.graphSvg = svg
+      } catch (error) {
+        this.graphError = '流程图加载失败：' + error.message
       }
     },
   },
@@ -448,6 +489,67 @@ export default {
   height: 28px;
   padding: 0 0.7rem;
   font-size: 0.65rem;
+}
+
+/* ── 运行模式切换：原版 / 图版 ── */
+.mode-switch {
+  display: flex;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  overflow: hidden;
+  height: 36px;
+}
+
+.mode-switch.disabled {
+  opacity: 0.4;
+}
+
+.mode-switch button {
+  padding: 0 0.8rem;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--font-display);
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: all 0.25s ease;
+}
+
+.mode-switch button.on {
+  color: #fff;
+  background: var(--reflection-gradient);
+}
+
+.mode-switch button:disabled {
+  cursor: not-allowed;
+}
+
+/* ── 流程图面板 ── */
+.graph-panel {
+  margin-bottom: 1rem;
+}
+
+.graph-panel .block-head {
+  margin-bottom: 0;
+}
+
+.graph-panel .block-head h3 {
+  margin-bottom: 0;
+}
+
+.graph-box {
+  margin-top: 0.75rem;
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 0.75rem;
+  overflow-x: auto;
+}
+
+.mermaid-svg :deep(svg) {
+  max-width: 100%;
+  height: auto;
 }
 
 .run-btn {

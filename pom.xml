@@ -58,6 +58,15 @@
             <artifactId>langchain4j-community-dashscope</artifactId>
             <version>1.0.0-beta2</version>
         </dependency>
+        <!-- LangGraph4j：LangGraph 的 Java 实现，只做图编排，不绑定任何模型框架。
+             用 core 模块而非 spring-ai 集成模块：集成模块编译期依赖 Spring AI GA（1.1.x/2.x），
+             本项目锁的是 1.0.0-M6，引入会造成版本冲突。core 只依赖 async-generator，
+             节点内部继续调用现有的 Spring AI ChatClient。 -->
+        <dependency>
+            <groupId>org.bsc.langgraph4j</groupId>
+            <artifactId>langgraph4j-core</artifactId>
+            <version>1.8.4</version>
+        </dependency>
         <!-- 支持结构化输出 -->
         <dependency>
             <groupId>com.github.victools</groupId>

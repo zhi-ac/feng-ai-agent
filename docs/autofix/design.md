@@ -265,3 +265,75 @@ feng-ai-agent-frontend/src/views/AutoFix.vue     前端页面
 | 把出问题的操作重新走一遍 | 回归验证 |
 | 流程暂停，由人决定 | 人机协同、审批关卡 |
 | 按固定顺序执行的多个步骤 | 智能体工作流 |
+
+## 图版本（LangGraph4j 状态图）
+
+同样的七步流程，还有第二种表达方式：`BugFixGraphAgent` 用 LangGraph4j 把流程画成一张有环状态图，与原 `BugFixAgent` 并存，对外契约（`RunReport` / `FixEvent`）完全共用。
+
+### 为什么能引入 LangGraph4j
+
+LangGraph 是 LangChain 生态里做「图编排智能体」的组件，Java 侧对应实现是 LangGraph4j（`org.bsc.langgraph4j`）。选型时核实过版本兼容性：
+
+- LangGraph4j 的 Spring AI 集成模块（`langgraph4j-spring-ai` 等）编译期依赖 Spring AI GA（1.1.x/2.x），与本项目锁定的 1.0.0-M6 冲突，**不能引**。
+- 但 `langgraph4j-core` 是框架无关的（只依赖 async-generator、slf4j），**可以安全引入**。
+
+所以采用「只用 core」的路线：图负责编排（节点、条件边、回边），节点内部照旧调 Spring AI 的 `ChatClient`（经 `FixModelGateway` 封装）。Spring AI、LangChain4j、LangGraph4j 三者在同一个工程里共存，各管一段。
+
+### 两种写法的对比
+
+| | 原版 `BugFixAgent` | 图版 `BugFixGraphAgent` |
+|---|---|---|
+| 控制流在哪 | 语法里：三层嵌套 for、标志位、提前 return | 数据里：节点描述「做什么」，条件边描述「去哪」 |
+| 重试 | 循环变量 + continue | 图上的一条回边 |
+| 流程能否导出成图 | 不能 | `graphDiagram()` 导出 Mermaid，前端直接渲染 |
+| 中间值 | 散在局部变量里 | 全落在一张可检查的状态键值表（`BugFixState`）上 |
+
+图的形状（三条回边：找原因→自己、改代码→自己、验证→改代码）：
+
+```
+START → 领单 → 拿日志 → 找原因 ⇄ 改代码 ⇄ 验证截图 → 人工确认 → END
+           ↘       ↓         ↘      ↓          ↓
+             ──────┴──────────→  失败  ←────────┘   （任何一步超次数上限）
+```
+
+### 一个关键的坑：状态必须可序列化
+
+LangGraph4j 在节点之间推进时，会用对象流（`ObjectStreamStateSerializer`）对状态做序列化克隆。最初把过程事件 `FixEvent` 也放进了状态（用 appender channel 追加），结果图一跑就抛 `NotSerializableException`。
+
+修复思路是分清两类数据：
+
+- **状态**只放「决定下一步往哪走」的业务数据：单号、日志、计数器、标记——全是字符串和数字，天然可序列化。
+- **事件**是给页面看的输出，不参与路由，不该进状态。改由 `run()` 里的本地列表累积：把调用方传入的 `onEvent` 包一层（先接住再转推），运行结束用这个列表组装 `RunReport`。顺带保证了并发运行时事件互不串流（列表是每次调用私有的）。
+
+这也是「每次运行都重新建图」的原因之一：事件出口通过节点闭包捕获，不能存在字段上（多个请求会串）。建图是纯内存操作，相比一次模型调用可以忽略。
+
+### 接口与前端
+
+| 方法 | 路径 | 作用 |
+|---|---|---|
+| GET | `/run-graph` | 图版运行一次，SSE 推送格式与 `/run` 完全一致 |
+| GET | `/graph` | 导出流程图的 Mermaid 源码 |
+
+前端 `AutoFix.vue` 加了「原版 / 图版」切换开关（两个按钮共用同一套 SSE 事件处理），以及一个可折叠的「流程图」面板：点开时才请求 `/graph` 并动态加载 mermaid（`await import('mermaid')`，不点开不拉包，不影响首屏）。
+
+### 图版本的新增文件
+
+```
+src/main/java/com/feng/fengaiagent/autofix/agent/
+  BugFixState.java          图状态：键常量 + 类型安全读取
+  BugFixGraphAgent.java     图版智能体：建图、节点、条件边、Mermaid 导出
+  FixModelGateway.java      模型出口：拼提示词、调 ChatClient、解析 JSON
+
+src/test/java/com/feng/fengaiagent/autofix/agent/
+  BugFixGraphAgentTest.java 7 个离线测试，用桩替身不调真实模型
+```
+
+图版测试覆盖：流程图导出、快乐路径（事件顺序与原实现逐条一致）、根因被打回重试到上限、伪造依据被校验器拦截、超大补丁被撤销重试、无单可领立即结束、并发运行事件不串流。运行方式：
+
+```
+JAVA_HOME=<JDK 21 路径> mvn -o test -Dtest=BugFixGraphAgentTest
+```
+
+### 目前的限制
+
+图版本按「图编排 + 可视化」的深度落地，暂未做 LangGraph4j 的检查点持久化（checkpointer）与中断续跑（human-in-the-loop interrupt）：人工确认仍是「图跑到 HUMAN_GATE 节点自然结束，人通过 `/review` 接口另行推进单子」。若以后要做「图暂停在人工关卡、确认后从断点继续」，需要引入 `SaverConfig` 并把状态序列化问题一并解决。
