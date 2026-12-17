@@ -1,6 +1,9 @@
 package com.feng.fengaiagent.loveapp;
 
 import com.feng.fengaiagent.advisor.MyLoggerAdvisor;
+import com.feng.fengaiagent.loveapp.guard.AnswerCacheAdvisor;
+import com.feng.fengaiagent.loveapp.guard.AnswerCacheStore;
+import com.feng.fengaiagent.loveapp.guard.GuardProperties;
 import com.feng.fengaiagent.loveapp.rag.utils.QueryRewriter;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
@@ -29,6 +32,12 @@ public class LoveApp {
 
     private final ChatClient chatClient;
 
+    /** 降级专用客户端：不挂记忆/缓存 Advisor，避免降级答案污染缓存或重复写记忆 */
+    private final ChatClient fallbackChatClient;
+
+    /** 治理层共用同一份对话记忆（缓存 Advisor 靠它做首问判定和命中写回） */
+    private final ChatMemory chatMemory;
+
     private static final String SYSTEM_PROMPT = "扮演深耕恋爱心理领域的专家。开场向用户表明身份，告知用户可倾诉恋爱难题。" +
             "围绕单身、恋爱、已婚三种状态提问：单身状态询问社交圈拓展及追求心仪对象的困扰；" +
             "恋爱状态询问沟通、习惯差异引发的矛盾；已婚状态询问家庭责任与亲属关系处理的问题。" +
@@ -38,14 +47,20 @@ public class LoveApp {
      * 初始化 ChatClient
      * @param dashscopeChatModel
      */
-    public LoveApp(ChatModel dashscopeChatModel) {
+    public LoveApp(ChatModel dashscopeChatModel, GuardProperties guardProperties, AnswerCacheStore answerCacheStore) {
 //        // 初始化基于文件的对话记忆
 //        String fileDir = System.getProperty("user.dir") + "/tmp/chat-memory";
 //        ChatMemory chatMemory = new FileBasedChatMemory(fileDir);
         // 初始化基于内存的对话记忆
-        ChatMemory chatMemory = new InMemoryChatMemory();
-        chatClient = ChatClient.builder(dashscopeChatModel)
-                .defaultSystem(SYSTEM_PROMPT)
+        this.chatMemory = new InMemoryChatMemory();
+        ChatClient.Builder builder = ChatClient.builder(dashscopeChatModel)
+                .defaultSystem(SYSTEM_PROMPT);
+        if (guardProperties.isEnabled()) {
+            // 首问缓存 Advisor：order 先于记忆 Advisor，在历史拼入前做首问判定
+            builder.defaultAdvisors(new AnswerCacheAdvisor(chatMemory, answerCacheStore,
+                    guardProperties.getReplayChunkSize(), guardProperties.getReplayDelayMillis()));
+        }
+        chatClient = builder
                 .defaultAdvisors(
                         new MessageChatMemoryAdvisor(chatMemory)
                         // 自定义日志 Advisor，可按需开启
@@ -53,6 +68,10 @@ public class LoveApp {
 //                        // 自定义推理增强 Advisor，可按需开启
 //                       ,new ReReadingAdvisor()
                 )
+                .build();
+        // 降级客户端：同一个模型 bean，请求级切小模型，不动全局配置
+        fallbackChatClient = ChatClient.builder(dashscopeChatModel)
+                .defaultSystem(SYSTEM_PROMPT)
                 .build();
     }
 
@@ -90,6 +109,26 @@ public class LoveApp {
                         .param(CHAT_MEMORY_RETRIEVE_SIZE_KEY, 10))
                 .stream()
                 .content();
+    }
+
+    /**
+     * 降级专用流式调用：不走主客户端的记忆/缓存 Advisor，
+     * 由 FallbackHandler 决定是否调用、用哪个模型。
+     *
+     * @param model 请求级模型名（如 qwen-turbo），null 时用全局默认
+     */
+    public Flux<String> doChatByStreamFallback(String message, String model) {
+        var spec = fallbackChatClient.prompt().user(message);
+        if (model != null && !model.isBlank()) {
+            spec = spec.options(com.alibaba.cloud.ai.dashscope.chat.DashScopeChatOptions.builder()
+                    .withModel(model).build());
+        }
+        return spec.stream().content();
+    }
+
+    /** 治理层需要读写同一份对话记忆（降级答案也要进历史） */
+    public ChatMemory getChatMemory() {
+        return chatMemory;
     }
 
     record LoveReport(String title, List<String> suggestions) {

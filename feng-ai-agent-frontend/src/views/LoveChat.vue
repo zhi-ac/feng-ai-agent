@@ -15,6 +15,10 @@
         <span class="header-dot"></span>
         <h2>AI 恋爱大师</h2>
       </div>
+      <label class="tier-toggle" title="模拟付费用户：过载时优先放行">
+        <input type="checkbox" v-model="paidTier" />
+        <span>模拟付费</span>
+      </label>
       <span class="chat-id">{{ chatId.slice(0, 8) }}</span>
     </div>
 
@@ -37,6 +41,9 @@
           </template>
         </div>
         <div class="msg-bubble">
+          <span v-if="msg.degraded" class="degraded-tag">
+            {{ msg.degraded === 'cache' ? '降级回答 · 缓存兜底' : '降级回答 · 小模型' }}
+          </span>
           <span v-html="renderContent(msg.content)"></span>
           <span v-if="msg.loading" class="cursor">▌</span>
         </div>
@@ -48,7 +55,7 @@
         <input
           v-model="inputText"
           placeholder="说点什么..."
-          @keyup.enter="sendMessage"
+          @keyup.enter="debouncedSend"
           :disabled="loading"
         />
         <button @click="sendMessage" :disabled="loading || !inputText.trim()" class="send-btn">
@@ -70,14 +77,18 @@ const chatId = ref('')
 const messages = ref([])
 const inputText = ref('')
 const loading = ref(false)
+const paidTier = ref(false)
 const messagesRef = ref(null)
 let eventSource = null
+// 回车防抖：300ms 内连击只发一次（按钮已有 loading 禁用，这里防键盘连击）
+let sendDebounceTimer = null
 
 onMounted(() => {
   chatId.value = generateChatId()
 })
 
 onUnmounted(() => {
+  if (sendDebounceTimer) clearTimeout(sendDebounceTimer)
   if (eventSource) {
     eventSource.close()
     eventSource = null
@@ -96,6 +107,23 @@ function renderContent(content) {
   return content.replace(/\n/g, '<br/>')
 }
 
+function debouncedSend() {
+  if (sendDebounceTimer) clearTimeout(sendDebounceTimer)
+  sendDebounceTimer = setTimeout(() => {
+    sendDebounceTimer = null
+    sendMessage()
+  }, 300)
+}
+
+function finishStream() {
+  loading.value = false
+  if (eventSource) {
+    eventSource.close()
+    eventSource = null
+  }
+  scrollToBottom()
+}
+
 async function sendMessage() {
   const text = inputText.value.trim()
   if (!text || loading.value) return
@@ -108,7 +136,11 @@ async function sendMessage() {
   const aiMsgIndex = messages.value.length - 1
   scrollToBottom()
 
-  const params = new URLSearchParams({ message: text, chatId: chatId.value })
+  const params = new URLSearchParams({
+    message: text,
+    chatId: chatId.value,
+    tier: paidTier.value ? 'paid' : 'free'
+  })
 
   eventSource = new EventSource(`${getApiBaseUrl()}/api/ai/love_app/chat/sse?${params.toString()}`)
 
@@ -117,12 +149,22 @@ async function sendMessage() {
     scrollToBottom()
   }
 
+  // 过载拒绝：服务端用 busy 事件通知（EventSource 收不到 429 状态码）
+  eventSource.addEventListener('busy', (event) => {
+    messages.value[aiMsgIndex].content = event.data || '系统繁忙，请稍后再试'
+    messages.value[aiMsgIndex].loading = false
+    finishStream()
+  })
+
+  // 降级标注：答案来自缓存兜底或小模型
+  eventSource.addEventListener('degraded', (event) => {
+    messages.value[aiMsgIndex].degraded = event.data
+    scrollToBottom()
+  })
+
   eventSource.onerror = () => {
     messages.value[aiMsgIndex].loading = false
-    loading.value = false
-    eventSource.close()
-    eventSource = null
-    scrollToBottom()
+    finishStream()
   }
 }
 </script>
@@ -235,6 +277,31 @@ async function sendMessage() {
   font-size: 0.65rem;
   color: var(--text-muted);
   letter-spacing: 0.1em;
+}
+
+.tier-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.7rem;
+  color: var(--text-secondary);
+  cursor: pointer;
+  user-select: none;
+}
+
+.tier-toggle input {
+  accent-color: var(--love-primary);
+  cursor: pointer;
+}
+
+.degraded-tag {
+  display: inline-block;
+  font-size: 0.65rem;
+  color: var(--text-muted);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 0.1rem 0.4rem;
+  margin-bottom: 0.35rem;
 }
 
 /* ── Messages ── */

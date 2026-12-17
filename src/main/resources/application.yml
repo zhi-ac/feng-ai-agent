@@ -38,6 +38,20 @@ server:
 app:
   tmp-dir: ${user.dir}/tmp
   data-dir: ${user.dir}/data
+# loveapp 问答治理层（enabled=false 整层旁路，回到治理前行为）
+loveapp:
+  guard:
+    enabled: true
+    max-concurrent: 4            # 同时在跑的模型调用数（并发闸）
+    cpu-threshold: 0.85          # 整机 CPU 超此值判过载（容器环境应换 cgroup 指标）
+    queue-delay-threshold-millis: 3000  # 排队延迟 P90 超此值判过载
+    queue-delay-window: 50       # 排队延迟统计窗口（最近 N 次出队）
+    cache-max-entries: 1000      # 首问答案缓存条数上限（LRU）
+    cache-ttl-hours: 24          # 缓存有效期
+    replay-chunk-size: 20        # 缓存命中回放每片字符数
+    replay-delay-millis: 30      # 回放片间隔（伪装流式）
+    first-token-timeout-millis: 15000  # 首 token 超时触发降级
+    fallback-model: qwen-turbo   # 降级小模型（请求级覆盖，不动全局）
 # 超级智能体
 manus:
   # 生成对话摘要（上下文压缩）用的模型，比主模型便宜

@@ -30,19 +30,28 @@ import java.nio.file.Path;
 @Configuration
 public class GatewayConfig {
 
+/**
+ * Creates and returns an array of ToolCallback instances.
+ * These callbacks provide various functionalities like time calculations,
+ * mathematical operations, unit conversions, text processing, and more.
+ *
+ * @param tmpDir The temporary directory path, used by file reading tools
+ * @param pexelsApiKey The API key for Pexels image search, can be empty if not configured
+ * @return An array of ToolCallback instances providing various tools and utilities
+ */
     @Bean
     public ToolCallback[] realToolCallbacks(@Value("${gateway.tmp-dir}") String tmpDir,
                                             @Value("${gateway.pexels-api-key:}") String pexelsApiKey) {
         return ToolCallbacks.from(
-                new TimeTools(),
-                new CalculatorTool(),
-                new UnitConvertTool(),
-                new RandomGeneratorTool(),
-                new TextTools(),
-                new HashEncodeTool(),
-                new CronExplainTool(),
-                new ReadTextFileTool(Path.of(tmpDir)),
-                new ImageSearchTool(pexelsApiKey)
+                new TimeTools(),                    // Provides time-related utilities
+                new CalculatorTool(),                // Provides mathematical calculation functions
+                new UnitConvertTool(),               // Provides unit conversion utilities
+                new RandomGeneratorTool(),           // Provides random number generation
+                new TextTools(),                    // Provides text processing utilities
+                new HashEncodeTool(),               // Provides encoding and hashing functions
+                new CronExplainTool(),              // Provides cron expression explanation
+                new ReadTextFileTool(Path.of(tmpDir)), // Provides text file reading functionality using the temp directory
+                new ImageSearchTool(pexelsApiKey)   // Provides image search functionality using Pexels API
         );
     }
 

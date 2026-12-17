@@ -1,6 +1,13 @@
 # 使用轻量级 JDK21 运行环境
 FROM openjdk:21-slim
 
+# AutoFix 依赖 git 做工作区版本管理；slim 镜像默认不带
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        git fontconfig fonts-dejavu-core fonts-noto-cjk \
+    && rm -rf /var/lib/apt/lists/* \
+    && git config --system user.name "autofix-bot" \
+    && git config --system user.email "autofix@local"
+
 # 工作目录
 WORKDIR /app
 
@@ -12,3 +19,4 @@ EXPOSE 8123
 
 # 使用生产环境配置启动应用
 CMD ["java", "-jar", "app.jar", "--spring.profiles.active=local"]
+
