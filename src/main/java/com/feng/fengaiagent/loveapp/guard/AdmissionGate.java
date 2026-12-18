@@ -2,21 +2,23 @@ package com.feng.fengaiagent.loveapp.guard;
 
 import lombok.extern.slf4j.Slf4j;
 
-import java.util.concurrent.PriorityBlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Supplier;
 
 /**
- * 准入层：优先级排队 + 并发闸 + 过载丢弃。
+ * 准入层：FIFO 排队 + 数值准入线 + 并发闸 + 过载丢弃。
  * <p>
- * 队列管顺序（付费先过），信号量管并发（同时最多 maxConcurrent 个模型调用在跑）。
- * 过载时（CPU / 排队延迟任一超阈）新来的免费请求直接拒，付费请求照常排队——
- * 丢低优先级保付费链路，而不是整体打挂（Load Shedding + Bulkhead）。
+ * 平时全员公平排队（先来先服务），信号量管并发（同时最多 maxConcurrent 个模型调用在跑）。
+ * 过载时（CPU / 排队延迟任一超阈）准入线从 0 抬到 1，级别低于线的请求入口直接拒，
+ * 级别达标的请求照常排队——丢低级别保付费链路，而不是整体打挂（Load Shedding + Bulkhead）。
  * <p>
- * 实现说明：等待者入优先级队列后各自阻塞在自己的许可上；派发线程在有空位时
- * 按优先级唤醒队首。被拒/超时的等待者由派发线程顺手清出队列，防止队列膨胀。
+ * 未做 aging：持续过载下低级别请求被拒是预期行为（设计意图），不是饿死 bug。
+ * <p>
+ * 实现说明：等待者入 FIFO 队列后各自阻塞在自己的许可上；派发线程在有空位时
+ * 唤醒队首。被拒/超时的等待者由派发线程顺手清出队列，防止队列膨胀。
  */
 @Slf4j
 public class AdmissionGate {
@@ -25,7 +27,18 @@ public class AdmissionGate {
     private static final long MAX_WAIT_MILLIS = 30_000;
 
     public enum Tier {
-        PAID, FREE;
+        FREE(0), PAID(1);
+
+        private final int level;
+
+        Tier(int level) {
+            this.level = level;
+        }
+
+        /** 数值越大优先级越高；准入线以下被拒 */
+        public int level() {
+            return level;
+        }
 
         public static Tier of(String value) {
             return "paid".equalsIgnoreCase(value) ? PAID : FREE;
@@ -58,7 +71,7 @@ public class AdmissionGate {
         }
     }
 
-    private static final class Waiter implements Comparable<Waiter> {
+    private static final class Waiter {
         final Tier tier;
         final long enqueuedAt = System.currentTimeMillis();
         final AtomicBoolean cancelled = new AtomicBoolean(false);
@@ -68,19 +81,12 @@ public class AdmissionGate {
         Waiter(Tier tier) {
             this.tier = tier;
         }
-
-        @Override
-        public int compareTo(Waiter other) {
-            // 付费在前；同级按入队时间（FIFO）
-            int byTier = Integer.compare(tier.ordinal(), other.tier.ordinal());
-            return byTier != 0 ? byTier : Long.compare(enqueuedAt, other.enqueuedAt);
-        }
     }
 
     private final GuardProperties properties;
     private final OverloadMonitor monitor;
     private final Semaphore slots;
-    private final PriorityBlockingQueue<Waiter> queue = new PriorityBlockingQueue<>();
+    private final LinkedBlockingQueue<Waiter> queue = new LinkedBlockingQueue<>();
     private final AtomicLong rejectedCount = new AtomicLong();
     private Thread dispatcher;
     private volatile boolean running;
@@ -105,18 +111,23 @@ public class AdmissionGate {
         }
     }
 
+    /** 当前准入线：正常 0（全员可排），过载抬到 1（仅 level>=1 可入） */
+    public int admissionLevel() {
+        return monitor.isOverloaded() ? 1 : 0;
+    }
+
     /**
-     * 请求准入：先判过载（免费直接拒），再入队等许可。
+     * 请求准入：先判准入线（级别不足直接拒），再入队等许可。
      * 返回 Granted 时调用方必须在流终止/异常/取消的所有路径上 close 许可。
      */
     public Admission admit(Tier tier) {
         if (!properties.isEnabled()) {
             return new Admission.Granted(new Permit(slots));
         }
-        if (tier == Tier.FREE && monitor.isOverloaded()) {
+        if (tier.level() < admissionLevel()) {
             rejectedCount.incrementAndGet();
-            log.info("过载拒绝免费请求：cpu={}, queueP90={}ms",
-                    String.format("%.2f", monitor.cpuLoad()), monitor.queueDelayP90());
+            log.info("准入线拒绝低级别请求：admissionLevel={}, tier={}, cpu={}, queueP90={}ms",
+                    admissionLevel(), tier, String.format("%.2f", monitor.cpuLoad()), monitor.queueDelayP90());
             return new Admission.Rejected("系统繁忙，请稍后再试");
         }
         Waiter waiter = new Waiter(tier);
@@ -135,7 +146,7 @@ public class AdmissionGate {
             return new Admission.Rejected("请求被中断");
         }
         if (waiter.cancelled.get()) {
-            // 出队瞬间仍过载且是免费请求：拒掉并归还刚拿到的空位
+            // 出队瞬间准入线已抬高且级别不足：拒掉并归还刚拿到的空位
             slots.release();
             rejectedCount.incrementAndGet();
             return new Admission.Rejected("系统繁忙，请稍后再试");
@@ -164,7 +175,7 @@ public class AdmissionGate {
                     slots.release();
                     continue;
                 }
-                if (waiter.tier == Tier.FREE && monitor.isOverloaded()) {
+                if (waiter.tier.level() < admissionLevel()) {
                     waiter.cancelled.set(true);
                 }
                 waiter.granted.release();

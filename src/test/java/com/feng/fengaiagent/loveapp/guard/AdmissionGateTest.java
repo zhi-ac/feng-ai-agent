@@ -102,7 +102,7 @@ class AdmissionGateTest {
     }
 
     @Test
-    void 付费优先_同级FIFO() throws Exception {
+    void 全员FIFO_入队顺序即出队顺序() throws Exception {
         // 占满并发，让后续请求都进队列
         AdmissionGate.Permit p1 = admitGranted(AdmissionGate.Tier.FREE);
         AdmissionGate.Permit p2 = admitGranted(AdmissionGate.Tier.FREE);
@@ -110,7 +110,7 @@ class AdmissionGateTest {
         ExecutorService pool = Executors.newFixedThreadPool(3);
         List<String> order = java.util.Collections.synchronizedList(new ArrayList<>());
         CountDownLatch allDone = new CountDownLatch(3);
-        // 先排两个免费，再排一个付费；释放后付费应先出队
+        // 先排两个免费，再排一个付费；释放后应按入队顺序出队
         pool.submit(() -> {
             try {
                 AdmissionGate.Permit p = admitGranted(AdmissionGate.Tier.FREE);
@@ -147,7 +147,14 @@ class AdmissionGateTest {
         p1.close();
         p2.close();
         Assertions.assertTrue(allDone.await(5, TimeUnit.SECONDS));
-        Assertions.assertEquals("paid", order.get(0), "付费应先于免费出队");
+        Assertions.assertEquals(List.of("free1", "free2", "paid"), order, "FIFO：按入队顺序出队");
         pool.shutdownNow();
+    }
+
+    @Test
+    void 准入线_正常为0_过载抬到1() {
+        Assertions.assertEquals(0, gate.admissionLevel());
+        monitor.recordQueueDelay(properties.getQueueDelayThresholdMillis() + 1000);
+        Assertions.assertEquals(1, gate.admissionLevel());
     }
 }
