@@ -32,6 +32,26 @@
     <main class="body">
       <p class="flow-meta">领单 → 拿日志 → 找原因 → 改代码 → 验证截图 → 人工确认 → 流转单子</p>
 
+      <section class="panel intro-panel">
+        <div class="block-head">
+          <h3>这个演示在做什么</h3>
+          <button class="ghost-btn small" @click="introOpen = !introOpen">{{ introOpen ? '收起' : '展开' }}</button>
+        </div>
+        <div v-if="introOpen" class="intro-body">
+          <p>
+            模拟场景是一个「下单金额计算」小程序的 bug：优惠金额被错误地乘以了商品数量（60 元 × 2 件、用满 100 减 20 的券，实付算成 80 元，应为 100 元）。
+            工单和日志来自模拟平台，但<strong>「找原因」和「改代码」是真实调用大模型</strong>，每一步由程序把关，AI 不能跳步、不能编造结论。
+          </p>
+          <ol class="intro-points">
+            <li>点右上角「开始运行」，AI 领一张单并自动执行到「人工确认」，左侧实时推送每一步进展。</li>
+            <li>看点一：AI 给出的根因必须附日志/代码原话作依据，程序逐字核对，编造会被打回重做。</li>
+            <li>看点二：BUG-001 的日志提取码已过期，会触发「重新复现问题拿新日志」的兜底逻辑。</li>
+            <li>看点三：跑到「待人工确认」会停下——在右侧看验证截图，由你点「确认修好 / 打回」，AI 自己无法流转单子。</li>
+            <li>「图版」是同一流程的 LangGraph4j 状态图实现，可展开上方流程图对照；「重置数据」可从头再演示。</li>
+          </ol>
+        </div>
+      </section>
+
       <section class="panel graph-panel">
         <div class="block-head">
           <h3>流程图（LangGraph4j 状态图）</h3>
@@ -55,7 +75,7 @@
             </li>
           </ol>
           <div class="events" ref="eventsBox">
-            <div v-if="events.length === 0" class="empty">点击「开始运行」后，这里会实时显示每一步的进展。</div>
+            <div v-if="events.length === 0" class="empty">点击「开始运行」，AI 会真实调用大模型完成找原因、改代码，这里实时显示每一步进展；跑到「待人工确认」会停下等你在右侧确认。</div>
             <div v-for="(event, index) in events" :key="index" class="event">
               <span class="event-stage">{{ event.stage }}</span>
               <span class="event-msg">{{ event.message }}</span>
@@ -207,6 +227,8 @@ export default {
       graphOpen: false,
       graphSvg: '',
       graphError: '',
+      // 演示说明默认展开，让第一次进来的人知道点什么、看什么
+      introOpen: true,
     }
   },
   methods: {
@@ -526,6 +548,38 @@ export default {
 }
 
 /* ── 流程图面板 ── */
+/* ── Intro (demo guide) ── */
+.intro-panel {
+  margin-bottom: 1rem;
+}
+
+.intro-panel .block-head {
+  margin-bottom: 0;
+}
+
+.intro-panel .block-head h3 {
+  margin-bottom: 0;
+}
+
+.intro-body {
+  margin-top: 0.75rem;
+  font-size: 0.82rem;
+  line-height: 1.7;
+  color: var(--text-secondary);
+}
+
+.intro-body strong {
+  color: var(--text-primary);
+}
+
+.intro-points {
+  margin: 0.6rem 0 0;
+  padding-left: 1.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
 .graph-panel {
   margin-bottom: 1rem;
 }

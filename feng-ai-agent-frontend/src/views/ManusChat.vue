@@ -15,10 +15,34 @@
         <span class="header-dot"></span>
         <h2>AI 超级智能体</h2>
       </div>
+      <button class="new-chat-btn" @click="startNewChat" :disabled="loading" title="开始新对话（清空多轮记忆）">新对话</button>
       <span class="chat-id">MANUS</span>
     </div>
 
     <div class="chat-messages" ref="messagesRef">
+      <!-- 空状态引导：告诉访客这是什么、能测什么，发出第一条消息后消失 -->
+      <div v-if="messages.length === 0 && !loading" class="welcome">
+        <div class="welcome-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="26" height="26">
+            <path d="M12 2a4 4 0 0 1 4 4c0 1.95-1.4 3.58-3.25 3.93L12 22l-.75-12.07A4.001 4.001 0 0 1 12 2z"/>
+            <circle cx="12" cy="6" r="1"/>
+            <path d="M5.5 12.5l2-1M18.5 12.5l-2-1M7 17l2-1.5M17 17l-2-1.5"/>
+          </svg>
+        </div>
+        <h3>AI 超级智能体</h3>
+        <p class="welcome-desc">
+          输入一个任务，我会自主拆解步骤，调用网页搜索、网页抓取、文件读写、PDF 生成等工具逐步完成。
+          执行过程中会实时展示每一步的想法、工具调用结果，结束后可以下载生成的文件。
+          支持多轮追问，我会记得本次对话里之前聊过的内容；点右上角「新对话」可重新开始。
+        </p>
+        <div class="preset-list">
+          <button v-for="task in presetTasks" :key="task" class="preset-item" @click="sendPreset(task)">
+            <span class="preset-arrow">›</span>{{ task }}
+          </button>
+        </div>
+        <p class="welcome-hint">点击示例直接运行，或在下方输入你自己的任务</p>
+      </div>
+
       <template v-for="(msg, index) in messages" :key="index">
         <!-- 用户消息 -->
         <div v-if="msg.type === 'user'" class="message user">
@@ -162,6 +186,14 @@
 import { ref, nextTick, onUnmounted } from 'vue'
 import { getApiBaseUrl } from '../utils/api'
 
+// 预设任务与智能体真实具备的工具一一对应：搜索 / 抓取 / 文件+PDF / 资源下载
+const presetTasks = [
+  '搜索 Spring AI 的最新版本和新特性，整理成一份要点总结',
+  '抓取 https://spring.io/projects/spring-ai 页面内容，总结这个项目是做什么的',
+  '生成一份《AI 智能体入门指南》PDF 报告，包含核心概念和典型应用场景',
+  '搜索 Java 21 虚拟线程的介绍文章，下载一张相关配图保存到本地'
+]
+
 const messages = ref([])
 const inputText = ref('')
 const loading = ref(false)
@@ -170,6 +202,15 @@ let eventSource = null
 let stepCount = 0
 // 是否已收到结束事件（完成或出错），用来区分"正常结束"和"连接中断"
 let finished = false
+// 多轮会话 id：后端在 conversation 事件里下发，后续请求带上它，智能体记得之前的对话
+let conversationId = null
+
+function startNewChat() {
+  if (loading.value) return
+  conversationId = null
+  messages.value = []
+  stepCount = 0
+}
 
 onUnmounted(() => {
   if (eventSource) {
@@ -208,6 +249,12 @@ function listen(name, handler) {
   })
 }
 
+function sendPreset(task) {
+  if (loading.value) return
+  inputText.value = task
+  sendMessage()
+}
+
 async function sendMessage() {
   const text = inputText.value.trim()
   if (!text || loading.value) return
@@ -219,10 +266,12 @@ async function sendMessage() {
   finished = false
 
   const params = new URLSearchParams({ message: text })
+  if (conversationId) params.set('conversationId', conversationId)
 
   eventSource = new EventSource(`${getApiBaseUrl()}/api/ai/manus/chat?${params.toString()}`)
 
   // 按事件类型分别处理，事件名与后端约定
+  listen('conversation', (data) => { conversationId = data.conversationId })
   listen('thought', (data) => pushAssistant({ type: 'thought', text: data.text }))
   listen('tool', (data) => pushAssistant({ type: 'tool', expanded: false, ...data }))
   listen('finish', (data) => {
@@ -358,6 +407,106 @@ async function sendMessage() {
   font-size: 0.65rem;
   color: var(--text-muted);
   letter-spacing: 0.15em;
+}
+
+.new-chat-btn {
+  padding: 0.3rem 0.7rem;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+  font-family: var(--font-body);
+  cursor: pointer;
+  transition: all 0.25s ease;
+}
+
+.new-chat-btn:hover:not(:disabled) {
+  border-color: var(--manus-primary);
+  color: var(--manus-primary);
+}
+
+.new-chat-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* ── Welcome (empty state) ── */
+.welcome {
+  margin: auto;
+  max-width: 560px;
+  width: 100%;
+  text-align: center;
+  padding: 1.5rem 1rem;
+  animation: msgIn 0.5s var(--ease-out-expo) both;
+}
+
+.welcome-icon {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 0.9rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 16px;
+  color: var(--manus-primary);
+  background: rgba(0, 229, 255, 0.08);
+  border: 1px solid rgba(0, 229, 255, 0.2);
+  box-shadow: 0 0 24px var(--manus-glow-soft);
+}
+
+.welcome h3 {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--text-primary);
+  margin-bottom: 0.6rem;
+}
+
+.welcome-desc {
+  font-size: 0.83rem;
+  line-height: 1.7;
+  color: var(--text-secondary);
+  margin-bottom: 1.1rem;
+}
+
+.preset-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.preset-item {
+  text-align: left;
+  padding: 0.6rem 0.9rem;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-size: 0.83rem;
+  font-family: var(--font-body);
+  line-height: 1.5;
+  cursor: pointer;
+  transition: all 0.25s ease;
+}
+
+.preset-item:hover {
+  border-color: rgba(0, 229, 255, 0.35);
+  background: rgba(0, 229, 255, 0.06);
+  box-shadow: 0 0 14px var(--manus-glow-soft);
+}
+
+.preset-arrow {
+  color: var(--manus-primary);
+  font-weight: 700;
+  margin-right: 0.5rem;
+}
+
+.welcome-hint {
+  margin-top: 0.9rem;
+  font-size: 0.72rem;
+  color: var(--text-muted);
 }
 
 /* ── Messages ── */

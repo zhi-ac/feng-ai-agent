@@ -31,6 +31,11 @@ import java.util.stream.Collectors;
 @Slf4j
 public class ToolCallAgent extends ReActAgent {
 
+    /**
+     * 接口报"输入过长"时，兜底裁剪后最多重试的次数
+     */
+    private static final int MAX_LENGTH_RETRY = 2;
+
     // 可用的工具
     private final ToolCallback[] availableTools;
 
@@ -71,52 +76,88 @@ public class ToolCallAgent extends ReActAgent {
         }
         // 1.5、在调用 LLM 之前执行上下文压缩
         beforeCallLLM();
-        // 2、调用 AI 大模型，获取工具调用结果
-        List<Message> messageList = getMessageList();
-        Prompt prompt = new Prompt(messageList, this.chatOptions);
-        try {
-            ChatResponse chatResponse = getChatClient().prompt(prompt)
-                    .system(getSystemPrompt())
-                    .tools(availableTools)
-                    .call()
-                    .chatResponse();
-            // 记录响应，用于等下 Act
-            this.toolCallChatResponse = chatResponse;
-            // 3、解析工具调用结果，获取要调用的工具
-            // 助手消息
-            AssistantMessage assistantMessage = chatResponse.getResult().getOutput();
-            // 获取要调用的工具列表
-            List<AssistantMessage.ToolCall> toolCallList = assistantMessage.getToolCalls();
-            // 输出提示信息
-            String result = assistantMessage.getText();
-            log.info(getName() + "的思考：" + result);
-            log.info(getName() + "选择了 " + toolCallList.size() + " 个工具来使用");
-            String toolCallInfo = toolCallList.stream()
-                    .map(toolCall -> String.format("工具名称：%s，参数：%s", toolCall.name(), toolCall.arguments()))
-                    .collect(Collectors.joining("\n"));
-            log.info(toolCallInfo);
-            // 如果不需要调用工具，返回 false
-            if (toolCallList.isEmpty()) {
-                // 模型直接给出文字回答：任务结束，回答本身作为结论（由执行循环取出最后一条助手消息）
-                getMessageList().add(assistantMessage);
-                setState(AgentState.FINISHED);
-                setFinishReason(FinishReason.ANSWER);
-                return false;
-            } else {
-                // 需要调用工具时，无需记录助手消息，因为调用工具时会自动记录
-                // 模型在调用工具前后附带的文字，作为"想法"展示给用户
-                if (StrUtil.isNotBlank(result)) {
-                    fire(new AgentEvent.Thought(result));
+        // 2、调用 AI 大模型，获取工具调用结果。接口报"输入过长"时兜底裁剪后重试（reactive）
+        for (int attempt = 0; ; attempt++) {
+            // 系统提示固定放在第一条
+            Prompt prompt = buildPrompt(getMessageList(), this.chatOptions);
+            try {
+                ChatResponse chatResponse = getChatClient().prompt(prompt)
+                        .tools(availableTools)
+                        .call()
+                        .chatResponse();
+                return handleThinkResponse(chatResponse);
+            } catch (Exception e) {
+                if (attempt < MAX_LENGTH_RETRY && isInputTooLong(e)) {
+                    log.warn(getName() + "的输入超过模型上限，兜底裁剪后重试（第 {} 次）：{}", attempt + 1, e.getMessage());
+                    setMessageList(getContextManager().emergencyTrim(getMessageList()));
+                    continue;
                 }
-                return true;
+                // 调用模型出错：状态改为出错，执行循环会停止后续步骤并告知用户
+                log.error(getName() + "的思考过程遇到了问题：" + e.getMessage());
+                setState(AgentState.ERROR);
+                setLastError(e.getMessage());
+                return false;
             }
-        } catch (Exception e) {
-            // 调用模型出错：状态改为出错，执行循环会停止后续步骤并告知用户
-            log.error(getName() + "的思考过程遇到了问题：" + e.getMessage());
-            setState(AgentState.ERROR);
-            setLastError(e.getMessage());
+        }
+    }
+
+    /**
+     * 解析思考结果：直接文字回答则结束任务；需要工具则报告想法并返回 true
+     */
+    private boolean handleThinkResponse(ChatResponse chatResponse) {
+        // 记录响应，用于等下 Act
+        this.toolCallChatResponse = chatResponse;
+        // 助手消息
+        AssistantMessage assistantMessage = chatResponse.getResult().getOutput();
+        // 获取要调用的工具列表
+        List<AssistantMessage.ToolCall> toolCallList = assistantMessage.getToolCalls();
+        // 输出提示信息
+        String result = assistantMessage.getText();
+        log.info(getName() + "的思考：" + result);
+        log.info(getName() + "选择了 " + toolCallList.size() + " 个工具来使用");
+        String toolCallInfo = toolCallList.stream()
+                .map(toolCall -> String.format("工具名称：%s，参数：%s", toolCall.name(), toolCall.arguments()))
+                .collect(Collectors.joining("\n"));
+        log.info(toolCallInfo);
+        // 如果不需要调用工具，返回 false
+        if (toolCallList.isEmpty()) {
+            // 模型直接给出文字回答：任务结束，回答本身作为结论（由执行循环取出最后一条助手消息）
+            getMessageList().add(assistantMessage);
+            setState(AgentState.FINISHED);
+            setFinishReason(FinishReason.ANSWER);
             return false;
         }
+        // 需要调用工具时，无需记录助手消息，因为调用工具时会自动记录
+        // 模型在调用工具前后附带的文字，作为"想法"展示给用户
+        if (StrUtil.isNotBlank(result)) {
+            fire(new AgentEvent.Thought(result));
+        }
+        return true;
+    }
+
+    /**
+     * 判断异常链里是否是"输入超过模型上下文上限"类报错。
+     * 覆盖百炼/DashScope（Range of input length should be ...）、OpenAI 风格（context length / too long）
+     * 和配对错误之外常见的长度报错文案。估算 token 不准时，这是最后一道保险。
+     */
+    static boolean isInputTooLong(Throwable e) {
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            String message = t.getMessage();
+            if (message == null) {
+                continue;
+            }
+            String lower = message.toLowerCase(java.util.Locale.ROOT);
+            if (lower.contains("range of input length")
+                    || lower.contains("input length")
+                    || lower.contains("context length")
+                    || lower.contains("maximum context")
+                    || lower.contains("prompt is too long")
+                    || lower.contains("input too long")
+                    || lower.contains("too many tokens")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

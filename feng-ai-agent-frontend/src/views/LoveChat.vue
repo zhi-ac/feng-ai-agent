@@ -23,6 +23,27 @@
     </div>
 
     <div class="chat-messages" ref="messagesRef">
+      <!-- 空状态引导：说明这是什么、能问什么，发出第一条消息后消失 -->
+      <div v-if="messages.length === 0" class="welcome">
+        <div class="welcome-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="26" height="26">
+            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+          </svg>
+        </div>
+        <h3>AI 恋爱大师</h3>
+        <p class="welcome-desc">
+          恋爱中的困惑都可以聊：怎么开口、怎么升温、怎么处理矛盾。我会记住本次会话的上下文，回答以流式逐字输出。
+        </p>
+        <div class="preset-list">
+          <button v-for="q in presetQuestions" :key="q" class="preset-item" @click="sendPreset(q)">
+            <span class="preset-arrow">›</span>{{ q }}
+          </button>
+        </div>
+        <p class="welcome-hint">
+          右上角「模拟付费」开关：系统过载时，付费用户会被优先放行，免费用户可能收到繁忙提示或降级回答（缓存兜底 / 小模型）
+        </p>
+      </div>
+
       <div
         v-for="(msg, index) in messages"
         :key="index"
@@ -73,6 +94,12 @@ import { ref, nextTick, onMounted, onUnmounted } from 'vue'
 import { generateChatId } from '../utils/chat'
 import { getApiBaseUrl } from '../utils/api'
 
+const presetQuestions = [
+  '刚认识一个心动的女生，第一句话怎么开口不显得尴尬？',
+  '暧昧期聊了两周，怎么自然地约她出来见面？',
+  '和对象因为小事吵架冷战了，我先低头会不会显得没原则？'
+]
+
 const chatId = ref('')
 const messages = ref([])
 const inputText = ref('')
@@ -122,6 +149,12 @@ function finishStream() {
     eventSource = null
   }
   scrollToBottom()
+}
+
+function sendPreset(question) {
+  if (loading.value) return
+  inputText.value = question
+  sendMessage()
 }
 
 async function sendMessage() {
@@ -302,6 +335,85 @@ async function sendMessage() {
   border-radius: 6px;
   padding: 0.1rem 0.4rem;
   margin-bottom: 0.35rem;
+}
+
+/* ── Welcome (empty state) ── */
+.welcome {
+  margin: auto;
+  max-width: 560px;
+  width: 100%;
+  text-align: center;
+  padding: 1.5rem 1rem;
+  animation: msgIn 0.5s var(--ease-out-expo) both;
+}
+
+.welcome-icon {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 0.9rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 16px;
+  color: var(--love-primary);
+  background: rgba(255, 62, 108, 0.1);
+  border: 1px solid rgba(255, 62, 108, 0.2);
+  box-shadow: 0 0 24px var(--love-glow-soft);
+}
+
+.welcome h3 {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--text-primary);
+  margin-bottom: 0.6rem;
+}
+
+.welcome-desc {
+  font-size: 0.83rem;
+  line-height: 1.7;
+  color: var(--text-secondary);
+  margin-bottom: 1.1rem;
+}
+
+.preset-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.preset-item {
+  text-align: left;
+  padding: 0.6rem 0.9rem;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-size: 0.83rem;
+  font-family: var(--font-body);
+  line-height: 1.5;
+  cursor: pointer;
+  transition: all 0.25s ease;
+}
+
+.preset-item:hover {
+  border-color: rgba(255, 62, 108, 0.35);
+  background: rgba(255, 62, 108, 0.06);
+  box-shadow: 0 0 14px var(--love-glow-soft);
+}
+
+.preset-arrow {
+  color: var(--love-primary);
+  font-weight: 700;
+  margin-right: 0.5rem;
+}
+
+.welcome-hint {
+  margin-top: 0.9rem;
+  font-size: 0.72rem;
+  line-height: 1.6;
+  color: var(--text-muted);
 }
 
 /* ── Messages ── */

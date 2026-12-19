@@ -45,6 +45,15 @@ public class ContextSnapshot {
             if (text != null) {
                 totalChars += text.length();
             }
+            // 助手消息里的工具调用参数可能很长（如写文件的内容），不能漏计
+            if (message instanceof org.springframework.ai.chat.messages.AssistantMessage assistant
+                    && assistant.hasToolCalls()) {
+                for (var call : assistant.getToolCalls()) {
+                    if (call.arguments() != null) {
+                        totalChars += call.arguments().length();
+                    }
+                }
+            }
             // ToolResponseMessage 的工具调用结果可能较长
             if (message instanceof org.springframework.ai.chat.messages.ToolResponseMessage trm) {
                 for (var response : trm.getResponses()) {

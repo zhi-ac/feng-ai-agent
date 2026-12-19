@@ -8,57 +8,61 @@ import org.springframework.ai.chat.messages.Message;
 import java.util.List;
 
 /**
- * 上下文管理器，负责检测压缩时机并触发对应的压缩级别
+ * 上下文管理器，负责检测压缩时机并触发对应的压缩层
  * <p>
- * 三级压缩策略：
- * - Level 1 (消息数量阈值): 滑动窗口驱逐，删除最旧的非系统消息
- * - Level 3 (85% token 占用): 对话摘要压缩，中间对话折叠为摘要
- * - Level 4 (95% token 占用): 全量压缩，所有历史压缩为摘要
- * - Level 5 (98% token 占用): 应急压缩，极简保留
+ * 三层压缩策略（按手段成本递进，参考 Claude Code / Manus 的公开实践）：
+ * - 微压缩（50% token 占用）: 零 LLM 成本，把旧的大块工具结果换成可恢复的占位符
+ * - 摘要压缩（85% token 占用）: 一次便宜模型调用，历史折叠为结构化摘要，保留原始任务和尾部完整步骤；
+ *   摘要失败降级为硬裁剪，连续失败达到上限后熔断
+ * - 兜底裁剪（API 报输入过长时被动触发）: 零 LLM 成本，滑动窗口按完整步骤硬裁剪
+ * <p>
+ * 不再按消息条数做滑动窗口：高频小裁剪会让占用率永远到不了压缩阈值，
+ * 且每步改写历史中段会打断 KV-cache 前缀缓存（历史应尽量只追加）。
  */
 @Data
 @Slf4j
 public class ContextManager {
 
     /**
-     * 最大消息数量，超过此值触发 Level 1 滑动窗口驱逐
+     * 微压缩阈值 (token 占用率)，默认 0.5。
+     * 低水位不动历史，保住 KV-cache 前缀缓存
      */
-    private int maxMessageCount = 10;
+    private double microCompactThreshold = 0.5;
 
     /**
-     * Level 1 保留最近的消息数量
+     * 微压缩保留最近多少步的工具结果原文（一步 = 提示 + 助手 + 工具结果）
      */
-    private int keepRecentCount = 5;
+    private int keepRecentToolSteps = 3;
 
     /**
-     * Level 3 摘要压缩阈值 (token 占用率)，默认 0.85
+     * 工具结果超过多少字符才值得折叠，短结果折叠反而更长
      */
-    private double summaryThreshold = 0.85;
+    private int foldableMinChars = 400;
 
     /**
-     * Level 3 保留头部消息数量（不含系统消息）
+     * 摘要压缩阈值 (token 占用率)，默认 0.85
      */
-    private int summaryKeepHeadCount = 2;
+    private double compactThreshold = 0.85;
 
     /**
-     * Level 3 保留尾部消息数量
+     * 摘要压缩保留尾部消息数量（实际保留时会向前对齐到完整步骤的开头）
      */
-    private int summaryKeepTailCount = 4;
+    private int compactKeepTailCount = 6;
 
     /**
-     * Level 4 全量压缩阈值，默认 0.95
+     * 兜底裁剪保留的最近消息数量
      */
-    private double fullCompressThreshold = 0.95;
+    private int emergencyKeepRecentCount = 3;
 
     /**
-     * Level 4 保留尾部消息数量
+     * 摘要连续失败达到此次数后熔断，本次运行后续只走硬裁剪
      */
-    private int fullCompressKeepTailCount = 6;
+    private int summaryFailureLimit = 3;
 
     /**
-     * Level 5 应急压缩阈值，默认 0.98
+     * 摘要连续失败计数，成功一次即清零
      */
-    private double emergencyThreshold = 0.98;
+    private int summaryFailures = 0;
 
     /**
      * 模型上下文窗口的 token 上限
@@ -97,35 +101,50 @@ public class ContextManager {
         log.debug("上下文状态：消息数={}, 估算token={}, 占用率={}%",
                 messages.size(), estimatedTokens, String.format("%.1f", tokenOccupancy * 100));
 
-        // Level 5: 应急压缩（98%）
-        if (tokenOccupancy >= emergencyThreshold) {
-            log.warn("[应急压缩] token 占用率 {}% 超过阈值 {}%，执行 Level 5 应急压缩",
-                    String.format("%.1f", tokenOccupancy * 100), String.format("%.1f", emergencyThreshold * 100));
-            return MemoryCompressor.emergencyCompress(snapshot);
+        // 摘要压缩：一次 LLM 调用，只在高水位触发
+        if (tokenOccupancy >= compactThreshold) {
+            log.info("[摘要压缩] token 占用率 {}% 超过阈值 {}%",
+                    String.format("%.1f", tokenOccupancy * 100), String.format("%.1f", compactThreshold * 100));
+            boolean circuitOpen = summaryFailures >= summaryFailureLimit;
+            MemoryCompressor.CompactResult result = MemoryCompressor.compact(snapshot, compactKeepTailCount, circuitOpen);
+            if (result.messages() != messages) {
+                if (result.usedSummary()) {
+                    summaryFailures = 0;
+                } else {
+                    summaryFailures++;
+                    if (summaryFailures >= summaryFailureLimit) {
+                        log.warn("[摘要压缩] 连续失败 {} 次，熔断：本次运行后续只走硬裁剪", summaryFailures);
+                    }
+                }
+                return result.messages();
+            }
+            return messages;
         }
 
-        // Level 4: 全量压缩（95%）
-        if (tokenOccupancy >= fullCompressThreshold) {
-            log.warn("[全量压缩] token 占用率 {}% 超过阈值 {}%，执行 Level 4 全量压缩",
-                    String.format("%.1f", tokenOccupancy * 100), String.format("%.1f", fullCompressThreshold * 100));
-            return MemoryCompressor.fullCompress(snapshot, fullCompressKeepTailCount);
-        }
-
-        // Level 3: 摘要压缩（85%）
-        if (tokenOccupancy >= summaryThreshold) {
-            log.info("[摘要压缩] token 占用率 {}% 超过阈值 {}%，执行 Level 3 摘要压缩",
-                    String.format("%.1f", tokenOccupancy * 100), String.format("%.1f", summaryThreshold * 100));
-            return MemoryCompressor.summarizeMiddle(snapshot, summaryKeepHeadCount, summaryKeepTailCount);
-        }
-
-        // Level 1: 滑动窗口驱逐（消息数量超限）
-        if (messages.size() > maxMessageCount) {
-            log.info("[滑动窗口] 消息数 {} 超过阈值 {}，执行 Level 1 滑动窗口驱逐",
-                    messages.size(), maxMessageCount);
-            return MemoryCompressor.evictOldMessages(messages, keepRecentCount);
+        // 微压缩：零 LLM 成本，把旧工具结果换成占位符
+        if (tokenOccupancy >= microCompactThreshold) {
+            List<Message> microCompacted = MemoryCompressor.microCompact(messages, keepRecentToolSteps, foldableMinChars);
+            if (microCompacted != messages) {
+                long after = ContextSnapshot.estimateTokens(microCompacted);
+                log.info("[微压缩] token 占用率 {}%，折叠旧工具结果：估算token {} -> {}",
+                        String.format("%.1f", tokenOccupancy * 100), estimatedTokens, after);
+                return microCompacted;
+            }
         }
 
         // 无需压缩
         return messages;
+    }
+
+    /**
+     * 兜底裁剪：模型接口报"输入过长"时被动触发（reactive），
+     * 不依赖 token 估算，按完整步骤硬裁剪后由调用方重试。
+     *
+     * @param messages 当前消息列表
+     * @return 裁剪后的消息列表
+     */
+    public List<Message> emergencyTrim(List<Message> messages) {
+        log.warn("[兜底裁剪] 接口报输入过长，滑动窗口硬裁剪，保留最近 {} 条以上消息", emergencyKeepRecentCount);
+        return MemoryCompressor.evictOldMessages(messages, emergencyKeepRecentCount);
     }
 }

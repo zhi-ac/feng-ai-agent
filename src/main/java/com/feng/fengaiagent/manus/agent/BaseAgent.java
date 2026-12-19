@@ -12,7 +12,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
+import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.UserMessage;
+import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.chat.prompt.Prompt;
 
 import java.util.ArrayList;
@@ -53,7 +55,7 @@ public abstract class BaseAgent {
     // Memory 记忆（需要自主维护会话上下文）
     private List<Message> messageList = new ArrayList<>();
 
-    // 上下文管理器（三级压缩机制）
+    // 上下文管理器（三层压缩机制：微压缩 / 摘要压缩 / 兜底裁剪）
     private ContextManager contextManager = new ContextManager();
 
     /**
@@ -250,10 +252,29 @@ public abstract class BaseAgent {
                 """;
         List<Message> messages = new ArrayList<>(messageList);
         messages.add(new UserMessage(SUMMARY_PROMPT));
-        return getChatClient().prompt(new Prompt(messages))
-                .system(getSystemPrompt())
+        return getChatClient().prompt(buildPrompt(messages))
                 .call()
                 .content();
+    }
+
+    /**
+     * 组装发给模型的请求：系统提示固定放在第一条，后面是对话记录。
+     * 不用 ChatClient 的 system 方法，它会把系统提示追加在末尾，之后被新增的消息夹在中间。
+     */
+    protected Prompt buildPrompt(List<Message> messages) {
+        return buildPrompt(messages, null);
+    }
+
+    /**
+     * 组装发给模型的请求，并带上调用选项
+     */
+    protected Prompt buildPrompt(List<Message> messages, ChatOptions options) {
+        List<Message> all = new ArrayList<>();
+        if (StrUtil.isNotBlank(getSystemPrompt())) {
+            all.add(new SystemMessage(getSystemPrompt()));
+        }
+        all.addAll(messages);
+        return new Prompt(all, options != null ? options : ChatOptions.builder().build());
     }
 
     /**
