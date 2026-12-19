@@ -2,6 +2,30 @@
 
 基于 Spring AI 构建的 AI 智能体应用，集成多模型调用、RAG 知识库问答、工具调用、MCP 服务和自主规划 Agent，提供完整的全栈解决方案。
 
+> **线上体验地址：** 待补充
+>
+> <!-- 填好地址后删掉上面这行，改成：**线上体验地址：** [https://你的域名](https://你的域名) -->
+
+## 运行截图
+
+> 截图建议放在 `docs/images/` 目录。放好后取消下方注释，或把表格里的“待补充”换成图片。
+
+| 页面 | 路由 | 说明 | 截图 |
+|---|---|---|---|
+| 首页 | `/` | 各功能入口 | 待补充 |
+| AI 恋爱大师 | `/love` | 流式对话、缓存与降级提示 | 待补充 |
+| AI 超级智能体 | `/manus` | ReAct 自主规划，执行轨迹实时展示 | 待补充 |
+| 自动排障 | `/autofix` | 七步流程实时进展、流程图、人工确认 | 待补充 |
+| 技术动向 | `/tech-trend` | 当日简报、归档、AI 周报、主题设置 | 待补充 |
+
+<!-- 取消注释后生效
+![首页](docs/images/home.png)
+![AI 恋爱大师](docs/images/love.png)
+![AI 超级智能体](docs/images/manus.png)
+![自动排障](docs/images/autofix.png)
+![技术动向](docs/images/tech-trend.png)
+-->
+
 ## 项目架构
 
 ```
@@ -37,6 +61,36 @@ feng-ai-agent/
 | RAG 知识库 | 基于向量检索增强的恋爱知识问答 |
 | 工具调用 | 网页搜索、文件读写、PDF 生成等 |
 | MCP 服务 | 调用外部 MCP 服务（图片搜索等） |
+| 高可用治理 | 首问缓存、准入排队、过载保护、降级（详见下方架构图） |
+
+#### AI 恋爱大师架构图
+
+对话类 AI 应用放到真实流量下会遇到三件事：贵（同一个问题被反复问）、挤（高峰期请求堆积）、脆（模型超时或限流时直接报错）。这个模块在原有对话能力外面加了一层治理，每一层都有明确的判断依据。
+
+```mermaid
+flowchart LR
+    UI["前端 LoveChat.vue<br/>输入防抖 · 携带用户级别 tier"] --> CTRL["LoveAppController"]
+    CTRL --> GATE{"准入层 AdmissionGate<br/>FIFO 排队 + 并发闸（同时最多 4 个）"}
+
+    OM["过载监测 OverloadMonitor<br/>CPU 或排队延迟超阈值"] -.->|"抬高准入线"| GATE
+    GATE -->|"过载：低级别请求被拒"| BUSY["busy 事件<br/>提示稍后再试"]
+    GATE -->|"放行"| CACHE{"首问缓存 AnswerCacheAdvisor<br/>该会话第一问且缓存命中？"}
+
+    CACHE -->|"命中"| REPLAY["缓存回放<br/>切片 + 延迟，体验与流式一致"]
+    CACHE -->|"未命中"| MODEL["主模型 qwen-max<br/>多轮记忆 + RAG 知识库 + 工具调用"]
+
+    MODEL -->|"正常完成"| SAVE["答案写入缓存<br/>本轮问答写入对话记忆"]
+    MODEL -->|"异常或首字超时"| FB["降级 FallbackHandler<br/>① 缓存答案 ② 小模型 qwen-turbo"]
+
+    REPLAY --> SSE["SSE 流式返回"]
+    SAVE --> SSE
+    FB -->|"degraded 事件"| SSE
+    BUSY --> SSE
+```
+
+- **缓存按上下文状态分流**：同一句话在不同会话里答案不同，所以只缓存“会话里的第一问”，多轮对话直接透传，既不串答案，又把缓存用在重复率最高的地方。
+- **过载时丢低级别、保付费链路**：请求分 `free` / `paid` 两级，CPU 或排队延迟超阈值时，低级别请求直接拒绝，高级别照常排队。
+- **降级不换配置**：主模型失败时先查缓存，再切小模型；小模型在请求级别指定，不影响其他模块。
 
 ### 2. FengManus 超级智能体
 
@@ -82,6 +136,110 @@ feng-ai-agent/
 - **MCP Client**：支持 SSE 和 Stdio 两种模式连接外部 MCP Server
 - **图片搜索 MCP Server**：独立微服务，基于 Pexels API 提供图片搜索能力
 - **高德地图 MCP Server**：通过 npx 集成高德地图服务
+
+### 6. 自动排障智能体（AutoFix）
+
+AI 按固定的七步流程定位并修复 bug，中间有四道关卡由程序把关，最后由人确认结果。页面入口：`/autofix`。
+
+**解决的问题**：一般的 AI 助手“想到哪做到哪”——步骤可能跳过，结论靠猜，还会自己宣布“修好了”。这个模块换了一种做法：**流程由程序决定，AI 只负责每一步里的判断**。模块用模拟数据运行，不连接任何真实系统，也不会改动项目源码。
+
+```mermaid
+flowchart TD
+    START(["点击开始运行，处理一张单子"]) --> CLAIM["1. 领单 TicketClaimService"]
+    CLAIM -->|"关卡一：防重复领单<br/>写入运行编号后复读确认，被抢走则换下一张"| LOG["2. 拿日志 LogCollectService"]
+    LOG -->|"提取码过期则重新签发再下载"| CAUSE["3. 找原因：AI 结合日志与代码给出结论"]
+    CAUSE -->|"关卡二：证据链核对<br/>每条依据的原话必须能在日志或代码里找到"| EV{"依据合格？"}
+    EV -->|"不合格，最多 3 次"| CAUSE
+    EV -->|"合格"| PATCH["4. 改代码并提交 CodeFixService"]
+    PATCH -->|"关卡三：最小变更<br/>最多 2 个文件 30 行，只提交到 fix 分支不推送"| LIMIT{"改动超限？"}
+    LIMIT -->|"超限，撤销后重改"| PATCH
+    LIMIT -->|"合规"| VERIFY["5. 验证并截图<br/>重新执行出问题的操作"]
+    VERIFY -->|"验证不过，最多 2 轮"| PATCH
+    VERIFY -->|"通过"| HUMAN["6. 人工确认（人机协同）"]
+    HUMAN -->|"确认修好"| DONE["7. 单子流转为已修复"]
+    HUMAN -->|"打回"| CAUSE
+
+    subgraph EXT["外部系统：业务代码只依赖接口（端口与适配器）"]
+        P1["LogPlatform 接口"] --- IMPL1["模拟日志平台（提取码会过期）"]
+        P2["TicketSystem 接口"] --- IMPL2["模拟工单系统"]
+    end
+    LOG -.-> P1
+    CLAIM -.-> P2
+```
+
+- **四道关卡由程序把关**：防重复领单（任务认领）、结论必须有可核对的原话（防止模型编造）、限制改动范围（最小变更）、最后由人决定（审批关卡）。AI 自己无法把单子推进到“已修复”。
+- **同一套流程有两种写法**：原版 `BugFixAgent` 把流程写在代码里；图版 `BugFixGraphAgent` 用 LangGraph4j 画成状态图，重试是图上的回边，流程可以导出成 Mermaid 在页面上展示。
+- **业务代码不直接依赖模拟系统**：领单和取日志只依赖 `port/` 下的接口，模拟系统只是接口的一种实现，换成真实系统时业务代码不用改。
+
+详细设计见 [`docs/autofix/design.md`](docs/autofix/design.md)。
+
+### 7. 每日技术动向（TechTrend）
+
+每天自动生成一份 AI 与开源领域的技术简报，每条有一句中文重点和可点击的原文链接。页面入口：`/tech-trend`。
+
+**解决的问题**：技术信息每天铺天盖地，靠人工刷网站既费时间又抓不住重点。整个链路的设计原则是**不让模型有编造的机会**。
+
+```mermaid
+flowchart LR
+    subgraph SRC["信息源"]
+        S1["InfoQ"]
+        S2["OpenAI 新闻"]
+        S3["Hacker News"]
+        S4["dev.to"]
+    end
+
+    SRC -->|"抓取，单个源失败只降级不拖垮整体"| COLLECT["CandidateCollector<br/>只保留 24 小时内的条目并编号"]
+    COLLECT -->|"候选条目"| SELECT["DigestService<br/>模型调用一次：取舍 · 合并 · 排序"]
+    TOPICS["关注主题 topics.json<br/>页面上可增删"] --> SELECT
+    SELECT --> VALID["DigestValidator<br/>校验输出，按编号回填真实链接"]
+    VALID -->|"通过"| FILE[("当日简报<br/>每天一个文件")]
+    VALID -->|"不通过"| FAIL["本次失败，不写文件<br/>等待手动重新生成"]
+    FILE --> PAGE["技术动向页面<br/>标签 + 一句重点 + 原文链接"]
+    FILE -->|"最近 7 天的日报"| WEEKLY["WeeklyService<br/>AI 周报：跨天合并与归纳"]
+    WEEKLY --> PAGE
+```
+
+- **重点来自原文**：InfoQ 的订阅源只有标题，模块会打开文章页取它自带的摘要作为材料，并要求模型不得超出材料。
+- **链接由程序回填**：模型只输出候选编号，程序按编号填入真实抓到的原文地址，所以简报里的链接一定是真实的。
+- **校验不通过就不写文件**：模型夹带解释文字、编造编号、标签跑偏，任何一条不满足都判为本次失败。
+- **一天只生成一次**：当天第一次打开时生成，之后直接读取。
+- **效果用数字说话**：建了一套人工标注的评测集（59 条候选），量化查准率和查全率。
+- **周报是分层摘要**：先由日报筛选，再对日报的产物做二次归纳（map-reduce）。
+
+详细设计见 [`docs/techtrend/design.md`](docs/techtrend/design.md)。
+
+### 8. MCP 网关（feng-mcp-gateway）
+
+对外只暴露 4 个元工具，真实工具藏在服务端注册表里，AI 按“发现 → 取参 → 调用”按需加载。这是一个独立模块，端口 `8128`。
+
+**解决的问题**：标准 MCP 服务会把全部工具的完整定义注入模型上下文，工具一多，还没开始干活，上下文就被工具定义占掉一大块。MCP 协议本身没有“延迟加载”能力，这个模块在应用层用门面模式（Facade）实现了渐进式披露。
+
+```mermaid
+flowchart LR
+    CLIENT["AI 模型 / 任意 MCP 客户端"]
+
+    subgraph GW["feng-mcp-gateway（端口 8128）"]
+        META["对外只暴露 4 个元工具<br/>list_tools · get_tool_schema · invoke_tool · help"]
+        GATE["invoke_tool 四道闸<br/>白名单 → 参数校验 → 引导提示 → 异常兜底"]
+        REG["ToolRegistry 注册表<br/>真实工具的完整定义只存在这里"]
+        TOOLS["12 个真实工具<br/>计算器 · 时间 · 哈希编码 · JSON 格式化<br/>日期计算 · 文本处理 · 搜图等"]
+    end
+
+    CLIENT -->|"① list_tools 找工具<br/>只返回名称和一句话说明"| META
+    META -->|"目录（不含参数定义）"| CLIENT
+    CLIENT -->|"② get_tool_schema 取参数定义"| META
+    META -->|"参数定义 + 调用示例"| CLIENT
+    CLIENT -->|"③ invoke_tool 执行"| META
+    META --> GATE --> REG --> TOOLS
+    TOOLS -->|"原样返回结果"| CLIENT
+    GATE -->|"失败：结构化错误 + 下一步指引"| CLIENT
+```
+
+- **三跳调用**：先找工具，再取参数定义，最后执行。按 12 个工具的规模实测，基线上下文从 1634 token 降到 467 token，减少 71.4%。
+- **错误即引导**：调用失败时不抛裸异常，而是返回结构化错误并附上“下一步该调哪个元工具”；连续失败两次时，服务端主动附上 `help` 摘要。
+- **参数定义零手写**：直接复用 Spring AI 的 `ToolDefinition`，注册表和校验闸门用的是同一份定义。
+
+详细设计见 [`docs/mcp-gateway/design.md`](docs/mcp-gateway/design.md)。
 
 ## 技术栈
 

@@ -12,6 +12,10 @@ target/
 !**/src/main/**/target/
 !**/src/test/**/target/
 .gitattributes
+
+# 本地个人资料，不入库
+docs/private/
+output/
 ### STS ###
 .apt_generated
 .classpath
