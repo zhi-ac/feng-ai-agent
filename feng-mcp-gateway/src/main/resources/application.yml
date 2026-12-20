@@ -2,7 +2,8 @@ spring:
   application:
     name: feng-mcp-gateway
   profiles:
-    active: sse, local
+    # local 为 gitignore 的私有覆盖层（鉴权/内网地址），云上与本地统一加载；文件不存在时无副作用
+    active: sse,local
 
 server:
   port: 8128

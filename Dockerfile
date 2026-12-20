@@ -12,7 +12,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /app
 
 # 复制已经打包好的JAR文件（假设已放在当前目录）
-COPY target/feng-ai-agent-0.0.1-SNAPSHOT.jar app.jar
+COPY feng-ai-agent-0.0.1-SNAPSHOT.jar app.jar
 
 # 暴露应用端口
 EXPOSE 8123
