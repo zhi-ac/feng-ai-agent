@@ -17,13 +17,16 @@
       </div>
       <div class="header-actions">
         <UserBar />
-        <button class="ghost-btn" :disabled="running" @click="loadTickets">刷新</button>
-        <button class="ghost-btn danger" :disabled="running" @click="resetData">重置数据</button>
-        <div class="mode-switch" :class="{ disabled: running }">
-          <button :class="{ on: mode === 'classic' }" :disabled="running" @click="mode = 'classic'">原版</button>
-          <button :class="{ on: mode === 'graph' }" :disabled="running" @click="mode = 'graph'">图版</button>
+        <button class="ghost-btn" :disabled="running || guidedRunning" @click="loadTickets">刷新</button>
+        <button class="ghost-btn danger" :disabled="running || guidedRunning" @click="resetData">重置数据</button>
+        <div class="mode-switch" :class="{ disabled: running || guidedRunning }">
+          <button :class="{ on: mode === 'classic' }" :disabled="running || guidedRunning" @click="mode = 'classic'">原版</button>
+          <button :class="{ on: mode === 'graph' }" :disabled="running || guidedRunning" @click="mode = 'graph'">图版</button>
         </div>
-        <button class="run-btn" :disabled="running" @click="startRun">
+        <button class="run-btn guide-btn" :disabled="running || guidedRunning" @click="startGuide">
+          <span>引导演示</span>
+        </button>
+        <button class="run-btn" :disabled="running || guidedRunning" @click="startRun">
           <span v-if="!running">{{ mode === 'graph' ? '图版运行' : '开始运行' }}</span>
           <span v-else class="loading-text"><span class="spinner"></span>运行中…</span>
         </button>
@@ -44,12 +47,68 @@
             工单和日志来自模拟平台，但<strong>「找原因」和「改代码」是真实调用大模型</strong>，每一步由程序把关，AI 不能跳步、不能编造结论。
           </p>
           <ol class="intro-points">
-            <li>点右上角「开始运行」，AI 领一张单并自动执行到「人工确认」，左侧实时推送每一步进展。</li>
+            <li><strong>第一次来？点右上角「引导演示」</strong>：真实运行一次，但每一步停下来讲给你听，跟着点「下一步」就能看完整个流程，最后由你亲手确认。</li>
+            <li>熟练后可点「开始运行」，AI 领一张单并自动执行到「人工确认」，左侧实时推送每一步进展。</li>
             <li>看点一：AI 给出的根因必须附日志/代码原话作依据，程序逐字核对，编造会被打回重做。</li>
             <li>看点二：BUG-001 的日志提取码已过期，会触发「重新复现问题拿新日志」的兜底逻辑。</li>
             <li>看点三：跑到「待人工确认」会停下——在右侧看验证截图，由你点「确认修好 / 打回」，AI 自己无法流转单子。</li>
             <li>「图版」是同一流程的 LangGraph4j 状态图实现，可展开上方流程图对照；「重置数据」可从头再演示。</li>
           </ol>
+        </div>
+      </section>
+
+      <section v-if="guide" class="panel guide-panel" ref="guidePanel">
+        <div class="block-head">
+          <h3>引导演示 · {{ guide.headline }}</h3>
+          <div class="guide-head-actions">
+            <button v-if="guide.phase === 'walk'" class="ghost-btn small" :disabled="guide.auto" @click="toggleAutoPlay">
+              {{ guide.auto ? '停止自动播放' : '自动播放' }}
+            </button>
+            <button class="ghost-btn small danger" @click="exitGuide">退出引导</button>
+          </div>
+        </div>
+
+        <ol class="guide-progress">
+          <li v-for="(step, index) in guide.steps" :key="step.key"
+              :class="{ done: index < guide.stepIndex, active: index === guide.stepIndex && guide.phase === 'walk' }">
+            {{ step.short }}
+          </li>
+        </ol>
+
+        <div v-if="guide.phase === 'walk' && guideStep" class="guide-card">
+          <p class="guide-what">{{ guideStep.what }}</p>
+          <p class="guide-look"><strong>看哪里：</strong>{{ guideStep.look }}</p>
+          <p class="guide-term"><strong>行业术语：</strong>{{ guideStep.term }}</p>
+          <p v-if="guideStep.dynamic" class="guide-dynamic">{{ guideStep.dynamic }}</p>
+          <div v-if="guide.waiting" class="guide-waiting"><span class="spinner"></span>AI 正在真实执行这一步，稍等片刻…</div>
+          <div class="guide-actions">
+            <button v-if="guideStep.key !== 'WAITING_HUMAN'" class="run-btn" :disabled="!guideStepReady" @click="guideNext">
+              {{ guideNextLabel }}
+            </button>
+            <button v-else class="run-btn" :disabled="!guideStepReady" @click="scrollToReview">
+              {{ guideStepReady ? '去下方人工确认' : '等待 AI 执行…' }}
+            </button>
+          </div>
+        </div>
+
+        <div v-else-if="guide.phase === 'done'" class="guide-card">
+          <p class="guide-what">{{ guide.doneMessage }}</p>
+          <ul class="guide-terms">
+            <li v-for="item in GUIDE_TERMS" :key="item.term">
+              <strong>{{ item.term }}</strong><span>{{ item.desc }}</span>
+            </li>
+          </ul>
+          <div class="guide-actions">
+            <button class="run-btn" @click="exitGuide">完成，自由探索</button>
+            <button class="ghost-btn" @click="restartGuide">再来一遍（重置数据）</button>
+          </div>
+        </div>
+
+        <div v-else-if="guide.phase === 'failed'" class="guide-card">
+          <p class="guide-what">{{ guide.failMessage }}</p>
+          <div class="guide-actions">
+            <button class="run-btn" @click="exitGuide">退出引导</button>
+          </div>
         </div>
       </section>
 
@@ -84,7 +143,7 @@
           </div>
         </section>
 
-        <section class="panel">
+        <section class="panel" ref="queuePanel" :class="{ 'guide-highlight': guideFocus === 'queue' }">
           <h3>队列表</h3>
           <table class="tickets">
             <thead>
@@ -117,7 +176,7 @@
             提取码：{{ selected.logCode || '无' }}
           </p>
 
-          <div class="block">
+          <div class="block" ref="logBlock" :class="{ 'guide-highlight': guideFocus === 'log' }">
             <div class="block-head">
               <h4>日志</h4>
               <button class="ghost-btn small" @click="loadLog(selected.id)">查看当前日志</button>
@@ -125,7 +184,7 @@
             <pre v-if="logText" class="code">{{ logText }}</pre>
           </div>
 
-          <div class="block">
+          <div class="block" ref="rootCauseBlock" :class="{ 'guide-highlight': guideFocus === 'rootCause' }">
             <h4>根因分析</h4>
             <p v-if="selected.rootCause">{{ selected.rootCause }}</p>
             <p v-else class="empty">尚未完成根因分析。</p>
@@ -140,14 +199,15 @@
             </ul>
           </div>
 
-          <div class="block">
+          <div class="block" ref="screenshotBlock" :class="{ 'guide-highlight': guideFocus === 'screenshot' }">
             <h4>验证截图</h4>
             <img v-if="selected.screenshotPath" class="screenshot"
                  :src="screenshotUrl(selected.screenshotPath)" alt="验证截图" />
             <p v-else class="empty">尚未生成验证截图。</p>
           </div>
 
-          <div class="block review" v-if="selected.status === 'WAITING_HUMAN'">
+          <div class="block review" ref="reviewBlock" v-if="selected.status === 'WAITING_HUMAN'"
+               :class="{ 'guide-highlight': guideFocus === 'review' }">
             <h4>人工判断</h4>
             <p class="hint">请查看上面的截图，判断 bug 是否修好。确认通过后，单子才会流转到「已修复」。</p>
             <input v-model="comment" placeholder="备注（可选）" />
@@ -195,6 +255,57 @@ const STATUS_LABELS = {
   FAILED: '处理失败', REJECTED: '已打回', SKIPPED: '已跳过',
 }
 
+// 引导演示：把一次真实运行的 SSE 事件按阶段分组缓冲，面试官每点一次「下一步」放行一组。
+// 后端仍是连续执行，这里控制的只是展示节奏；「人工确认」是流程真实的暂停点，由面试官亲手审批。
+const GUIDE_STEPS = [
+  {
+    key: 'CLAIM', short: '领单', focus: 'queue',
+    what: 'AI 从队列表领走一张「待处理」的单子。领单时先把单子改成「进行中」并写上本次运行编号，再重新读一遍核对编号还是自己的——被别的运行实例抢走就换下一张。',
+    look: '队列表里这张单子的状态变成「进行中」，详情里的「领单运行编号」就是防抢的凭据。',
+    term: '任务认领 + 乐观锁（先改再核对，而不是加锁排队）',
+  },
+  {
+    key: 'COLLECT_LOG', short: '拿日志', focus: 'log',
+    what: 'AI 用单子上的提取码去日志平台下载日志。提取码会过期——过期时程序不会报错放弃，而是把出问题的操作重新走一遍，拿一份新日志。',
+    look: '下方已自动展开这张单子的日志。留意运行过程里有没有「提取码过期，重新操作」的兜底事件（BUG-001 必现）。',
+    term: '问题复现 + 兜底策略（降级不是失败，是换条路拿到同样的东西）',
+  },
+  {
+    key: 'ROOT_CAUSE', short: '找原因', focus: 'rootCause',
+    what: '这一步真实调用大模型。AI 必须按固定格式交卷：根因结论 + 至少一条日志依据和一条代码依据，每条依据都要写出日志或源码里逐字出现的原话。程序拿原话回去逐字核对，找不到就打回重做，最多 3 次。',
+    look: '下方「根因分析」区块：结论下面挂着日志依据和代码依据，每条都能在原文件里找到原话。AI 编造的依据过不了这一关。',
+    term: '根因分析 + 证据链校验（防模型幻觉的工程手段）',
+  },
+  {
+    key: 'FIX_CODE', short: '改代码', focus: 'queue',
+    what: '再次真实调用大模型，给出修改前后的代码。程序把关：只许改示例程序的 src/ 业务代码、不许碰校验程序，最多改 2 个文件 30 行，超限就撤销重改；合格的修改提交到独立的 fix/单号 分支，不推送。',
+    look: '运行过程里的「改代码」事件：改了哪个文件、几行，提交到了哪个分支。若看到「被打回」，那是关卡在拦截超限或违规的修改。',
+    term: '最小变更 + 隔离分支（AI 的写权限被关进笼子）',
+  },
+  {
+    key: 'VERIFY', short: '验证截图', focus: 'screenshot',
+    what: '把出问题的操作重新走一遍：重新编译运行示例程序，用没被改过的校验程序核对结果，通过后生成日志和结果截图。验证不通过会再修一轮，最多 2 轮。',
+    look: '下方「验证截图」：修复后实付金额应该等于期望值（比如 120 - 20 = 100），校验行显示通过。',
+    term: '回归验证（用同一把尺子重新量一遍，尺子本身不许改）',
+  },
+  {
+    key: 'WAITING_HUMAN', short: '人工确认', focus: 'review',
+    what: '流程在这里真实暂停：单子停在「待人工确认」，AI 自己没有任何接口能把它流转成「已修复」。现在轮到你了——看截图，做判断。',
+    look: '下方紫色高亮的「人工判断」区块：点「确认修好」或「打回」。这是整个演示里唯一的真人决策点。',
+    term: 'Human-in-the-loop / 审批关卡（AI 干活，人掌舵）',
+  },
+]
+
+const GUIDE_TERMS = [
+  { term: '智能体工作流', desc: '步骤顺序写在代码里，AI 只负责每一步内的判断，不能跳步' },
+  { term: '乐观锁', desc: '领单先改再核对运行编号，防止多实例抢同一张单' },
+  { term: '兜底策略', desc: '提取码过期就重新复现拿新日志；没单可领就拉新单、翻旧单' },
+  { term: '证据链', desc: '根因必须附日志/代码原话，程序逐字核对，防模型编造' },
+  { term: '最小变更', desc: '只许改业务代码，限 2 文件 30 行，提交到隔离分支' },
+  { term: '回归验证', desc: '重走问题操作，用未被修改的校验程序核对并截图' },
+  { term: 'Human-in-the-loop', desc: '流程停在人工关卡，人确认后单子才能流转' },
+]
+
 async function request(url, options = {}) {
   const response = await fetch(BASE + url, {
     headers: { 'Content-Type': 'application/json' },
@@ -240,7 +351,54 @@ export default {
       graphError: '',
       // 演示说明默认展开，让第一次进来的人知道点什么、看什么
       introOpen: true,
+      // 引导演示状态：null 表示不在引导中。事件先缓冲在 buffer 里，点「下一步」才放行到 events
+      guide: null,
+      GUIDE_TERMS,
     }
+  },
+  computed: {
+    guidedRunning() {
+      return !!this.guide && this.guide.phase === 'walk'
+    },
+    guideStep() {
+      if (!this.guide || this.guide.phase !== 'walk') return null
+      const step = GUIDE_STEPS[this.guide.stepIndex]
+      if (!step) return null
+      // 拿日志步骤：根据缓冲里的事件动态提示是否触发了「提取码过期」兜底
+      let dynamic = ''
+      if (step.key === 'COLLECT_LOG') {
+        const buffered = this.guide.buffer.COLLECT_LOG || []
+        dynamic = buffered.some((e) => e.message.includes('过期') || e.message.includes('重新'))
+          ? '本次运行触发了提取码过期兜底：程序重新复现了问题并拿到新日志，流程没有中断。'
+          : '本次提取码有效，直接下载成功。想看兜底逻辑，可重置数据后演示 BUG-001。'
+      }
+      return { ...step, dynamic }
+    },
+    guideStepReady() {
+      if (!this.guide || this.guide.phase !== 'walk') return false
+      const step = GUIDE_STEPS[this.guide.stepIndex]
+      if (!step) return false
+      // 人工确认这步：运行已结束、且该阶段事件已到达，才引导面试官去审批
+      if (step.key === 'WAITING_HUMAN') return this.guide.runDone && (this.guide.buffer.WAITING_HUMAN || []).length > 0
+      return (this.guide.buffer[step.key] || []).length > 0
+    },
+    guideNextLabel() {
+      if (!this.guide) return ''
+      if (!this.guideStepReady) return '等待 AI 执行…'
+      return this.guide.stepIndex >= GUIDE_STEPS.length - 2 ? '下一步：交给你来确认' : '下一步'
+    },
+    guideFocus() {
+      return this.guideStep ? this.guideStep.focus : ''
+    },
+  },
+  created() {
+    // EventSource 与定时器句柄不需要响应式，挂在实例上即可
+    this.runSource = null
+    this.guideTimer = null
+  },
+  beforeUnmount() {
+    this.closeRunStream()
+    this.stopAutoPlay()
   },
   methods: {
     statusLabel(status) {
@@ -296,20 +454,45 @@ export default {
     },
     async startRun() {
       // 运行会真实调用大模型：游客先引导登录（浏览工单/流程图不需要）
-      await ensureLoaded()
-      if (!auth.user) {
-        this.$router.push({ path: '/login', query: { redirect: '/autofix' } })
-        return
-      }
+      const loggedIn = await this.ensureLoggedIn()
+      if (!loggedIn) return
       this.running = true
       this.events = []
       this.currentStage = null
       // 图版走 /run-graph（LangGraph4j 状态图），原版走 /run；两者的 SSE 事件格式完全一致
       const endpoint = this.mode === 'graph' ? '/run-graph' : '/run'
+      this.openRunStream(endpoint, {
+        onEvent: (event) => this.events.push(event),
+        onDone: () => {
+          this.running = false
+          this.loadTickets()
+        },
+        onQuota: () => { this.running = false },
+        onError: () => {
+          this.running = false
+          this.loadTickets()
+        },
+      })
+    },
+    async ensureLoggedIn() {
+      await ensureLoaded()
+      if (!auth.user) {
+        this.$router.push({ path: '/login', query: { redirect: '/autofix' } })
+        return false
+      }
+      return true
+    },
+    /**
+     * 发起一次运行并接好 SSE。自由运行和引导演示共用：
+     * 差别只在 onEvent 是直接上屏，还是先进引导缓冲区。
+     */
+    openRunStream(endpoint, { onEvent, onDone, onQuota, onError }) {
+      this.closeRunStream()
       const source = new EventSource(BASE + endpoint, { withCredentials: true })
+      this.runSource = source
       source.addEventListener('fix-event', (message) => {
         const event = JSON.parse(message.data)
-        this.events.push(event)
+        onEvent(event)
         const stage = STAGES.find((s) => s.label === event.stage)
         if (stage) this.currentStage = stage.key
         nextTick(() => {
@@ -323,27 +506,194 @@ export default {
         }
       })
       source.addEventListener('done', (message) => {
-        this.events.push({ stage: '完成', message: `本次运行结束：${JSON.parse(message.data).outcome}` })
+        const report = JSON.parse(message.data)
+        this.events.push({ stage: '完成', message: `本次运行结束：${report.outcome}` })
         source.close()
-        this.running = false
-        this.loadTickets()
+        this.runSource = null
         loadMe() // 刷新右上角剩余任务次数
+        onDone(report)
       })
       // 今日任务额度用完：服务端进模型前拒绝
       source.addEventListener('quota_exceeded', (message) => {
-        this.events.push({ stage: '额度', message: message.data || '今日智能体任务额度已用完，明天再来吧' })
+        const text = message.data || '今日智能体任务额度已用完，明天再来吧'
+        this.events.push({ stage: '额度', message: text })
         source.close()
-        this.running = false
+        this.runSource = null
         loadMe()
+        onQuota(text)
       })
       source.addEventListener('error', (message) => {
         if (message.data) {
           this.events.push({ stage: '错误', message: message.data })
         }
         source.close()
-        this.running = false
-        this.loadTickets()
+        this.runSource = null
+        onError(message.data || '连接中断')
       })
+    },
+    closeRunStream() {
+      if (this.runSource) {
+        this.runSource.close()
+        this.runSource = null
+      }
+    },
+
+    /* ── 引导演示 ── */
+    async startGuide() {
+      const loggedIn = await this.ensureLoggedIn()
+      if (!loggedIn) return
+      this.events = []
+      this.currentStage = null
+      this.guide = {
+        phase: 'walk',
+        stepIndex: 0,
+        // 每个阶段一个缓冲桶；done 桶收尾。放行的事件才进 events 上屏
+        buffer: { CLAIM: [], COLLECT_LOG: [], ROOT_CAUSE: [], FIX_CODE: [], VERIFY: [], WAITING_HUMAN: [], OTHER: [] },
+        runDone: false,
+        outcome: '',
+        auto: false,
+        headline: '跟着每一步看 AI 怎么修 bug',
+        doneMessage: '',
+        failMessage: '',
+      }
+      this.openRunStream('/run', {
+        onEvent: (event) => {
+          const stage = STAGES.find((s) => s.label === event.stage)
+          const key = stage && this.guide.buffer[stage.key] ? stage.key : 'OTHER'
+          this.guide.buffer[key].push(event)
+        },
+        onDone: (report) => {
+          if (!this.guide) return
+          this.guide.runDone = true
+          this.guide.outcome = report.outcome
+          if (report.outcome !== 'WAITING_HUMAN') {
+            this.guide.phase = 'failed'
+            this.guide.failMessage = report.outcome === 'NO_TICKET'
+              ? '没有可领的单子了（可能都处理过了）。点「重置数据」后再来一遍引导演示。'
+              : `本次运行结果：${report.outcome}。可以退出引导后查看运行过程和单子详情，或重置数据重试。`
+            this.stopAutoPlay()
+          }
+        },
+        onQuota: (text) => {
+          if (!this.guide) return
+          this.guide.phase = 'failed'
+          this.guide.failMessage = text
+          this.stopAutoPlay()
+        },
+        onError: (text) => {
+          if (!this.guide) return
+          this.guide.phase = 'failed'
+          this.guide.failMessage = '运行中断：' + text + '。可退出引导后重置数据重试。'
+          this.stopAutoPlay()
+        },
+      })
+      nextTick(() => this.scrollToGuide())
+    },
+    /** 放行当前阶段：把缓冲的事件上屏，高亮对应区块，然后进入下一步 */
+    guideNext() {
+      if (!this.guide || this.guide.phase !== 'walk' || !this.guideStepReady) return
+      const step = GUIDE_STEPS[this.guide.stepIndex]
+      const released = this.guide.buffer[step.key] || []
+      this.events.push(...released)
+      this.guide.buffer[step.key] = []
+      this.currentStage = step.key
+      if (step.key === 'COLLECT_LOG' && this.selected) {
+        this.loadLog(this.selected.id).catch(() => {})
+      }
+      if (this.guide.stepIndex >= GUIDE_STEPS.length - 1) {
+        // 最后一步是人工确认：不再自动前进，等面试官真实点击审批按钮
+        this.stopAutoPlay()
+        this.scrollToReview()
+        return
+      }
+      this.guide.stepIndex += 1
+      nextTick(() => {
+        this.scrollToGuide()
+        this.scrollToFocus()
+      })
+      if (this.guide.auto) this.scheduleAutoNext()
+    },
+    /** 自动播放：每步就绪后停 3.5 秒再放行，到人工确认停下 */
+    toggleAutoPlay() {
+      if (!this.guide || this.guide.phase !== 'walk') return
+      this.guide.auto = !this.guide.auto
+      if (this.guide.auto) this.scheduleAutoNext()
+      else this.stopAutoPlay()
+    },
+    scheduleAutoNext() {
+      this.stopAutoPlay()
+      this.guideTimer = setInterval(() => {
+        if (!this.guide || this.guide.phase !== 'walk' || !this.guide.auto) {
+          this.stopAutoPlay()
+          return
+        }
+        if (this.guideStepReady) this.guideNext()
+      }, 3500)
+    },
+    stopAutoPlay() {
+      if (this.guideTimer) {
+        clearInterval(this.guideTimer)
+        this.guideTimer = null
+      }
+    },
+    /** 人工审批完成后由 review() 调用：展示流转结果与术语小结 */
+    finishGuide(approved) {
+      if (!this.guide) return
+      const rest = Object.values(this.guide.buffer).flat()
+      this.events.push(...rest)
+      // 审批事件补进运行过程，让「流转单子」这步在事件流里可见
+      this.events.push({
+        stage: '流转单子',
+        message: approved ? '人工确认通过，单子已流转到「已修复」' : '人工打回，单子变为「已打回」，阶段退回「找原因」',
+      })
+      for (const key of Object.keys(this.guide.buffer)) this.guide.buffer[key] = []
+      this.guide.phase = 'done'
+      this.guide.headline = '演示完成'
+      this.guide.doneMessage = approved
+        ? '你确认后，单子才流转到「已修复」——这就是最后一道关卡：AI 做完了所有事，但状态的最终流转权在人手里。下面是这次演示涉及的行业术语，面试聊到可以直接用。'
+        : '你打回了这张单子，它变成「已打回」、阶段退回「找原因」——AI 无法反驳也无法自行流转，这正是审批关卡的意义。想再演示一遍可点下方按钮重置数据。'
+      this.currentStage = 'ADVANCE'
+      nextTick(() => this.scrollToGuide())
+    },
+    exitGuide() {
+      this.stopAutoPlay()
+      this.closeRunStream()
+      if (this.guide) {
+        // 退出时把已缓冲的事件全部上屏，不丢信息
+        const rest = Object.values(this.guide.buffer).flat()
+        this.events.push(...rest)
+      }
+      this.guide = null
+      this.loadTickets()
+    },
+    async restartGuide() {
+      this.exitGuide()
+      try {
+        await request('/reset', { method: 'POST' })
+        this.events = []
+        this.selected = null
+        this.currentStage = null
+        await this.loadTickets()
+        this.startGuide()
+      } catch (error) {
+        alert('重置失败：' + error.message)
+      }
+    },
+    scrollToGuide() {
+      const el = this.$refs.guidePanel
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    },
+    scrollToReview() {
+      const el = this.$refs.reviewBlock
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    },
+    scrollToFocus() {
+      const refMap = {
+        queue: 'queuePanel', log: 'logBlock', rootCause: 'rootCauseBlock',
+        screenshot: 'screenshotBlock', review: 'reviewBlock',
+      }
+      const el = this.$refs[refMap[this.guideFocus]]
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' })
     },
     async review(approved) {
       try {
@@ -355,6 +705,7 @@ export default {
         this.comment = ''
         await this.loadTickets()
         this.selectTicket(this.selected.id)
+        if (this.guide && this.guide.phase === 'walk') this.finishGuide(approved)
       } catch (error) {
         alert('人工确认失败：' + error.message)
       }
@@ -363,6 +714,9 @@ export default {
       if (!confirm('确定要把模拟数据恢复到初始状态吗？')) return
       try {
         await request('/reset', { method: 'POST' })
+        if (this.guide) this.guide = null
+        this.stopAutoPlay()
+        this.closeRunStream()
         this.events = []
         this.selected = null
         this.currentStage = null
@@ -382,7 +736,7 @@ export default {
         const source = (await response.text()).trim()
         // 动态加载 mermaid：只有点开流程图面板才会拉这个包
         const mermaid = (await import('mermaid')).default
-        mermaid.initialize({ startOnLoad: false, theme: 'dark', securityLevel: 'loose' })
+        mermaid.initialize({ startOnLoad: false, theme: 'neutral', securityLevel: 'loose' })
         const { svg } = await mermaid.render('autofix-graph-' + Date.now(), source)
         this.graphSvg = svg
       } catch (error) {
@@ -447,7 +801,7 @@ export default {
   align-items: center;
   gap: 1rem;
   padding: 0.75rem 1.25rem;
-  background: rgba(5, 5, 16, 0.8);
+  background: var(--glass-bg);
   backdrop-filter: blur(20px);
   border-bottom: 1px solid var(--border-subtle);
 }
@@ -467,9 +821,9 @@ export default {
 }
 
 .back-btn:hover {
-  border-color: var(--reflection-primary);
+  border-color: var(--reflection-border);
   color: var(--reflection-primary);
-  box-shadow: 0 0 12px var(--reflection-glow-soft);
+  background: var(--reflection-tint);
 }
 
 .header-center {
@@ -484,7 +838,6 @@ export default {
   height: 8px;
   border-radius: 50%;
   background: var(--reflection-primary);
-  box-shadow: 0 0 8px var(--reflection-glow);
   animation: pulse 2s ease-in-out infinite;
 }
 
@@ -522,14 +875,15 @@ export default {
 }
 
 .ghost-btn:hover:not(:disabled) {
-  border-color: var(--reflection-primary);
+  border-color: var(--reflection-border);
   color: var(--reflection-primary);
+  background: var(--reflection-tint);
 }
 
 .ghost-btn.danger:hover:not(:disabled) {
-  border-color: rgba(255, 107, 129, 0.5);
-  color: #ff6b81;
-  box-shadow: 0 0 12px rgba(255, 107, 129, 0.12);
+  border-color: var(--bad-border);
+  color: var(--bad);
+  background: var(--bad-tint);
 }
 
 .ghost-btn:disabled {
@@ -570,7 +924,7 @@ export default {
 
 .mode-switch button.on {
   color: #fff;
-  background: var(--reflection-gradient);
+  background: var(--reflection-primary);
 }
 
 .mode-switch button:disabled {
@@ -610,6 +964,134 @@ export default {
   gap: 0.3rem;
 }
 
+/* ── 引导演示 ── */
+.guide-btn {
+  background: transparent;
+  border: 1px solid var(--reflection-primary);
+  color: var(--reflection-primary);
+  box-shadow: none;
+}
+
+.guide-btn:hover:not(:disabled) {
+  background: var(--reflection-tint);
+}
+
+.guide-panel {
+  margin-bottom: 1rem;
+  border-color: var(--reflection-border);
+}
+
+.guide-head-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.guide-progress {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0 0 0.9rem;
+  padding: 0;
+}
+
+.guide-progress li {
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  font-size: 0.72rem;
+}
+
+.guide-progress li.done {
+  color: var(--reflection-primary);
+  border-color: var(--reflection-border);
+}
+
+.guide-progress li.active {
+  color: #fff;
+  background: var(--reflection-primary);
+  border-color: transparent;
+}
+
+.guide-card {
+  background: var(--code-bg);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 0.9rem 1rem;
+}
+
+.guide-what {
+  margin: 0 0 0.5rem;
+  color: var(--text-primary);
+}
+
+.guide-look, .guide-term, .guide-dynamic {
+  margin: 0.25rem 0;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.guide-look strong, .guide-term strong {
+  color: var(--reflection-primary);
+}
+
+.guide-dynamic {
+  color: var(--warn);
+}
+
+.guide-waiting {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.guide-actions {
+  display: flex;
+  gap: 0.6rem;
+  margin-top: 0.8rem;
+}
+
+.guide-terms {
+  list-style: none;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4rem 1rem;
+}
+
+.guide-terms li {
+  font-size: 0.8rem;
+  padding: 0.3rem 0;
+  border-bottom: 1px dashed var(--border-subtle);
+}
+
+.guide-terms li strong {
+  color: var(--reflection-primary);
+  margin-right: 0.5rem;
+}
+
+.guide-terms li span {
+  color: var(--text-secondary);
+}
+
+/* 引导当前步骤指向的区块：呼吸边框提示「看这里」 */
+.guide-highlight {
+  border-color: var(--reflection-primary) !important;
+  box-shadow: 0 0 0 3px var(--reflection-tint);
+  border-radius: 12px;
+}
+
+@media (max-width: 900px) {
+  .guide-terms {
+    grid-template-columns: 1fr;
+  }
+}
+
 .graph-panel {
   margin-bottom: 1rem;
 }
@@ -624,7 +1106,7 @@ export default {
 
 .graph-box {
   margin-top: 0.75rem;
-  background: rgba(0, 0, 0, 0.3);
+  background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: 10px;
   padding: 0.75rem;
@@ -647,13 +1129,14 @@ export default {
   font-weight: 700;
   letter-spacing: 0.08em;
   color: #fff;
-  background: var(--reflection-gradient);
-  box-shadow: 0 0 16px var(--reflection-glow-soft);
+  background: var(--reflection-primary);
+  box-shadow: var(--shadow-sm);
   transition: all 0.25s ease;
 }
 
 .run-btn:hover:not(:disabled) {
-  box-shadow: 0 0 28px var(--reflection-glow);
+  background: var(--reflection-secondary);
+  box-shadow: var(--shadow-md);
   transform: translateY(-1px);
 }
 
@@ -703,16 +1186,16 @@ export default {
 }
 
 .panel {
-  background: var(--bg-card);
-  backdrop-filter: blur(16px);
+  background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: 16px;
   padding: 1.25rem;
+  box-shadow: var(--shadow-sm);
   transition: border-color 0.3s ease, box-shadow 0.3s ease;
 }
 
 .panel:hover {
-  border-color: rgba(167, 139, 250, 0.2);
+  border-color: var(--reflection-border);
 }
 
 .detail {
@@ -732,7 +1215,7 @@ export default {
   font-size: 0.82rem;
   font-weight: 600;
   letter-spacing: 0.05em;
-  color: var(--reflection-secondary);
+  color: var(--reflection-primary);
 }
 
 /* ── Stages ── */
@@ -758,16 +1241,16 @@ export default {
 }
 
 .stages li.done {
-  color: var(--reflection-secondary);
-  border-color: rgba(167, 139, 250, 0.3);
-  background: rgba(167, 139, 250, 0.08);
+  color: var(--reflection-primary);
+  border-color: var(--reflection-border);
+  background: var(--reflection-tint);
 }
 
 .stages li.active {
   color: #fff;
-  background: var(--reflection-gradient);
+  background: var(--reflection-primary);
   border-color: transparent;
-  box-shadow: 0 0 14px var(--reflection-glow-soft);
+  box-shadow: var(--shadow-sm);
 }
 
 .dot {
@@ -781,7 +1264,7 @@ export default {
 .events {
   height: 220px;
   overflow-y: auto;
-  background: rgba(0, 0, 0, 0.3);
+  background: var(--code-bg);
   border: 1px solid var(--border-subtle);
   border-radius: 10px;
   padding: 0.5rem 0.75rem;
@@ -841,7 +1324,7 @@ export default {
 
 .tickets tbody tr:hover,
 .tickets tbody tr.selected {
-  background: rgba(167, 139, 250, 0.08);
+  background: var(--reflection-tint);
 }
 
 .title-cell {
@@ -858,14 +1341,14 @@ export default {
   white-space: nowrap;
 }
 
-.badge.pending { background: rgba(0, 229, 255, 0.08); color: var(--manus-primary); border-color: rgba(0, 229, 255, 0.2); }
-.badge.progress { background: rgba(255, 184, 107, 0.08); color: #ffb86b; border-color: rgba(255, 184, 107, 0.25); }
-.badge.waiting { background: rgba(167, 139, 250, 0.1); color: var(--reflection-secondary); border-color: rgba(167, 139, 250, 0.3); }
-.badge.fixed { background: rgba(74, 222, 128, 0.08); color: #4ade80; border-color: rgba(74, 222, 128, 0.25); }
-.badge.failed, .badge.rejected { background: rgba(255, 107, 129, 0.08); color: #ff6b81; border-color: rgba(255, 107, 129, 0.25); }
-.badge.skipped { background: rgba(255, 255, 255, 0.04); color: var(--text-muted); border-color: var(--border-subtle); }
-.badge.log { background: rgba(255, 184, 107, 0.08); color: #ffb86b; border-color: rgba(255, 184, 107, 0.25); }
-.badge.code { background: rgba(167, 139, 250, 0.1); color: var(--reflection-secondary); border-color: rgba(167, 139, 250, 0.3); }
+.badge.pending { background: var(--manus-tint); color: var(--manus-primary); border-color: var(--manus-border); }
+.badge.progress { background: var(--warn-tint); color: var(--warn); border-color: var(--warn-border); }
+.badge.waiting { background: var(--reflection-tint); color: var(--reflection-primary); border-color: var(--reflection-border); }
+.badge.fixed { background: var(--ok-tint); color: var(--ok); border-color: var(--ok-border); }
+.badge.failed, .badge.rejected { background: var(--bad-tint); color: var(--bad); border-color: var(--bad-border); }
+.badge.skipped { background: var(--code-bg); color: var(--text-muted); border-color: var(--border-subtle); }
+.badge.log { background: var(--warn-tint); color: var(--warn); border-color: var(--warn-border); }
+.badge.code { background: var(--reflection-tint); color: var(--reflection-primary); border-color: var(--reflection-border); }
 
 /* ── Detail ── */
 .desc {
@@ -899,7 +1382,7 @@ export default {
 }
 
 .code {
-  background: rgba(0, 0, 0, 0.4);
+  background: var(--code-bg);
   border: 1px solid var(--border-subtle);
   color: var(--text-primary);
   border-radius: 10px;
@@ -942,17 +1425,16 @@ export default {
 
 /* ── Review ── */
 .review {
-  border: 1px solid rgba(167, 139, 250, 0.3);
+  border: 1px solid var(--reflection-border);
   border-radius: 12px;
   padding: 0.9rem 1rem;
-  background: rgba(167, 139, 250, 0.06);
-  box-shadow: 0 0 20px var(--reflection-glow-soft);
+  background: var(--reflection-tint);
 }
 
 .hint {
   margin: 0 0 0.6rem;
   font-size: 0.8rem;
-  color: var(--reflection-secondary);
+  color: var(--reflection-primary);
 }
 
 .review input {
@@ -961,7 +1443,7 @@ export default {
   padding: 0.5rem 0.7rem;
   border: 1px solid var(--border-subtle);
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--bg-surface);
   color: var(--text-primary);
   font-size: 0.82rem;
   font-family: var(--font-body);
@@ -995,7 +1477,7 @@ export default {
 }
 
 .history li strong {
-  color: var(--reflection-secondary);
+  color: var(--reflection-primary);
   font-weight: 600;
 }
 

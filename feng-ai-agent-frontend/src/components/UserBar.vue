@@ -61,8 +61,8 @@ async function doLogout() {
 }
 
 .tier.paid {
-  color: #ffb86b;
-  border-color: rgba(255, 184, 107, 0.4);
+  color: var(--warn);
+  border-color: var(--warn-border);
 }
 
 .logout-btn,

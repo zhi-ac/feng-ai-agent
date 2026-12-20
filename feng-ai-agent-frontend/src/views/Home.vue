@@ -4,14 +4,8 @@
     <div class="home-userbar">
       <UserBar />
     </div>
-    <!-- Animated background grid -->
-    <div class="grid-bg"></div>
+    <!-- 柔和背景光晕 -->
     <div class="grid-overlay"></div>
-
-    <!-- Floating particles -->
-    <div class="particles">
-      <span v-for="i in 20" :key="i" class="particle" :style="particleStyle(i)"></span>
-    </div>
 
     <div class="home-content">
       <div class="home-header">
@@ -121,27 +115,6 @@ import UserBar from '../components/UserBar.vue'
 
 // 次要应用折叠区：默认收起，保持首页主视觉聚焦三个核心应用
 const showMore = ref(false)
-
-function particleStyle(i) {
-  const x = Math.random() * 100
-  const y = Math.random() * 100
-  const size = 1 + Math.random() * 2
-  const duration = 15 + Math.random() * 25
-  const delay = Math.random() * -20
-  const isLove = i % 2 === 0
-  return {
-    left: `${x}%`,
-    top: `${y}%`,
-    width: `${size}px`,
-    height: `${size}px`,
-    animationDuration: `${duration}s`,
-    animationDelay: `${delay}s`,
-    background: isLove ? 'var(--love-primary)' : 'var(--manus-primary)',
-    boxShadow: isLove
-      ? `0 0 ${size * 3}px var(--love-glow)`
-      : `0 0 ${size * 3}px var(--manus-glow)`,
-  }
-}
 </script>
 
 <style scoped>
@@ -164,50 +137,20 @@ function particleStyle(i) {
   z-index: 30;
   padding: 0.35rem 0.7rem;
   border-radius: 12px;
-  background: rgba(5, 5, 16, 0.6);
+  background: var(--glass-bg);
   backdrop-filter: blur(14px);
   border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-sm);
 }
 
-/* ── Background Grid（固定在视口上，页面滚动时背景不动） ── */
-.grid-bg {
-  position: fixed;
-  inset: 0;
-  background-image:
-    linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
-  background-size: 60px 60px;
-  mask-image: radial-gradient(ellipse 70% 60% at 50% 50%, black, transparent);
-}
-
+/* ── 柔和背景光晕（固定在视口上，页面滚动时背景不动） ── */
 .grid-overlay {
   position: fixed;
   inset: 0;
   background:
-    radial-gradient(ellipse 50% 40% at 30% 40%, var(--love-glow-soft), transparent),
-    radial-gradient(ellipse 50% 40% at 70% 60%, var(--manus-glow-soft), transparent);
+    radial-gradient(ellipse 50% 40% at 25% 20%, var(--love-tint), transparent),
+    radial-gradient(ellipse 50% 40% at 75% 75%, var(--manus-tint), transparent);
   pointer-events: none;
-}
-
-/* ── Particles ── */
-.particles {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-}
-
-.particle {
-  position: absolute;
-  border-radius: 50%;
-  animation: float linear infinite;
-  opacity: 0;
-}
-
-@keyframes float {
-  0%, 100% { opacity: 0; transform: translateY(0) scale(0.5); }
-  20% { opacity: 0.8; }
-  80% { opacity: 0.6; }
-  50% { transform: translateY(-80px) scale(1); }
 }
 
 /* ── Content ── */
@@ -238,26 +181,19 @@ function particleStyle(i) {
   align-items: center;
   justify-content: center;
   position: relative;
-  background: var(--bg-elevated);
-  border: 1px solid var(--border-glow);
-  box-shadow:
-    0 0 30px rgba(0, 229, 255, 0.1),
-    inset 0 0 20px rgba(0, 229, 255, 0.05);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-md);
 }
 
 .logo-ring::before {
   content: '';
   position: absolute;
-  inset: -3px;
+  inset: -2px;
   border-radius: 50%;
-  background: conic-gradient(var(--love-primary), var(--manus-primary), var(--love-primary));
+  background: conic-gradient(var(--love-secondary), var(--manus-secondary), var(--reflection-secondary), var(--love-secondary));
   z-index: -1;
-  opacity: 0.5;
-  animation: spin 8s linear infinite;
-}
-
-@keyframes spin {
-  to { transform: rotate(360deg); }
+  opacity: 0.45;
 }
 
 .logo-icon {
@@ -351,13 +287,13 @@ function particleStyle(i) {
 }
 
 .app-card.love:hover .card-border {
-  border-color: rgba(255, 62, 108, 0.3);
-  box-shadow: 0 0 30px var(--love-glow-soft), inset 0 0 30px var(--love-glow-soft);
+  border-color: var(--love-border);
+  box-shadow: var(--shadow-md);
 }
 
 .app-card.manus:hover .card-border {
-  border-color: rgba(0, 229, 255, 0.3);
-  box-shadow: 0 0 30px var(--manus-glow-soft), inset 0 0 30px var(--manus-glow-soft);
+  border-color: var(--manus-border);
+  box-shadow: var(--shadow-md);
 }
 
 .app-card.reflection .card-glow {
@@ -365,17 +301,17 @@ function particleStyle(i) {
 }
 
 .app-card.reflection:hover .card-border {
-  border-color: rgba(167, 139, 250, 0.3);
-  box-shadow: 0 0 30px var(--reflection-glow-soft), inset 0 0 30px var(--reflection-glow-soft);
+  border-color: var(--reflection-border);
+  box-shadow: var(--shadow-md);
 }
 
 .app-card.reflection .card-icon-wrap {
-  box-shadow: 0 0 20px var(--reflection-glow-soft);
+  background: var(--reflection-tint);
+  border-color: var(--reflection-border);
 }
 
 .app-card.reflection .card-svg {
   color: var(--reflection-primary);
-  filter: drop-shadow(0 0 6px var(--reflection-glow));
 }
 
 .app-card.reflection .card-action { color: var(--reflection-primary); }
@@ -387,6 +323,7 @@ function particleStyle(i) {
   background: var(--bg-card);
   backdrop-filter: blur(20px);
   border-radius: 16px;
+  box-shadow: var(--shadow-sm);
   transition: transform 0.4s var(--ease-out-expo);
 }
 
@@ -407,11 +344,13 @@ function particleStyle(i) {
 }
 
 .app-card.love .card-icon-wrap {
-  box-shadow: 0 0 20px var(--love-glow-soft);
+  background: var(--love-tint);
+  border-color: var(--love-border);
 }
 
 .app-card.manus .card-icon-wrap {
-  box-shadow: 0 0 20px var(--manus-glow-soft);
+  background: var(--manus-tint);
+  border-color: var(--manus-border);
 }
 
 .card-svg {
@@ -421,12 +360,10 @@ function particleStyle(i) {
 
 .app-card.love .card-svg {
   color: var(--love-primary);
-  filter: drop-shadow(0 0 6px var(--love-glow));
 }
 
 .app-card.manus .card-svg {
   color: var(--manus-primary);
-  filter: drop-shadow(0 0 6px var(--manus-glow));
 }
 
 .card-content h2 {
@@ -498,7 +435,7 @@ function particleStyle(i) {
 }
 
 .more-link {
-  background: var(--bg-elevated);
+  background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: 10px;
   padding: 0.5rem 1.1rem;

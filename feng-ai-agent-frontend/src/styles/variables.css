@@ -1,46 +1,69 @@
 :root {
-  /* ── Base ── */
-  --bg-deep: #050510;
-  --bg-surface: #0a0a1a;
-  --bg-elevated: #111128;
-  --bg-card: rgba(15, 15, 40, 0.7);
+  /* ── Base（暖白浅色系） ── */
+  --bg-deep: #faf8f4;
+  --bg-surface: #ffffff;
+  --bg-elevated: #f1eee8;
+  --bg-card: rgba(255, 255, 255, 0.9);
 
   /* ── Text ── */
-  --text-primary: #e8e6f0;
-  --text-secondary: rgba(232, 230, 240, 0.55);
-  --text-muted: rgba(232, 230, 240, 0.3);
+  --text-primary: #3b3833;
+  --text-secondary: rgba(59, 56, 51, 0.66);
+  --text-muted: rgba(59, 56, 51, 0.42);
 
-  /* ── Love Theme ── */
-  --love-primary: #ff3e6c;
-  --love-secondary: #ff6b9d;
-  --love-glow: rgba(255, 62, 108, 0.45);
-  --love-glow-soft: rgba(255, 62, 108, 0.15);
-  --love-gradient: linear-gradient(135deg, #ff3e6c, #ff6b9d, #ff9ecd);
+  /* ── Love Theme（柔和珊瑚粉） ── */
+  --love-primary: #e05c7e;
+  --love-secondary: #ec8ba4;
+  --love-glow: rgba(224, 92, 126, 0.3);
+  --love-glow-soft: rgba(224, 92, 126, 0.12);
+  --love-tint: rgba(224, 92, 126, 0.08);
+  --love-border: rgba(224, 92, 126, 0.32);
+  --love-gradient: linear-gradient(135deg, #e05c7e, #ec8ba4, #f3b3c4);
 
-  /* ── Manus Theme ── */
-  --manus-primary: #00e5ff;
-  --manus-secondary: #18ffff;
-  --manus-glow: rgba(0, 229, 255, 0.45);
-  --manus-glow-soft: rgba(0, 229, 255, 0.15);
-  --manus-gradient: linear-gradient(135deg, #00e5ff, #18ffff, #84ffff);
+  /* ── Manus Theme（沉稳湖蓝） ── */
+  --manus-primary: #0e7490;
+  --manus-secondary: #0891b2;
+  --manus-glow: rgba(14, 116, 144, 0.28);
+  --manus-glow-soft: rgba(14, 116, 144, 0.12);
+  --manus-tint: rgba(14, 116, 144, 0.07);
+  --manus-border: rgba(14, 116, 144, 0.3);
+  --manus-gradient: linear-gradient(135deg, #0e7490, #0891b2, #22b8cf);
 
-  /* ── Reflection Theme ── */
-  --reflection-primary: #a78bfa;
-  --reflection-secondary: #c4b5fd;
-  --reflection-glow: rgba(167, 139, 250, 0.45);
-  --reflection-glow-soft: rgba(167, 139, 250, 0.15);
-  --reflection-gradient: linear-gradient(135deg, #a78bfa, #c4b5fd, #ddd6fe);
+  /* ── Reflection Theme（柔和紫） ── */
+  --reflection-primary: #7c5cd6;
+  --reflection-secondary: #977ae4;
+  --reflection-glow: rgba(124, 92, 214, 0.28);
+  --reflection-glow-soft: rgba(124, 92, 214, 0.12);
+  --reflection-tint: rgba(124, 92, 214, 0.07);
+  --reflection-border: rgba(124, 92, 214, 0.3);
+  --reflection-gradient: linear-gradient(135deg, #7c5cd6, #977ae4, #b9a3f0);
+
+  /* ── 语义状态色（浅色背景下可读） ── */
+  --ok: #15803d;
+  --ok-tint: rgba(21, 128, 61, 0.08);
+  --ok-border: rgba(21, 128, 61, 0.3);
+  --bad: #dc2626;
+  --bad-tint: rgba(220, 38, 38, 0.07);
+  --bad-border: rgba(220, 38, 38, 0.3);
+  --warn: #b45309;
+  --warn-tint: rgba(180, 83, 9, 0.08);
+  --warn-border: rgba(180, 83, 9, 0.3);
 
   /* ── Shared Accent ── */
-  --border-subtle: rgba(255, 255, 255, 0.06);
-  --border-glow: rgba(255, 255, 255, 0.12);
-  --glass-bg: rgba(10, 10, 30, 0.6);
-  --glass-border: rgba(255, 255, 255, 0.08);
+  --border-subtle: rgba(59, 56, 51, 0.1);
+  --border-glow: rgba(59, 56, 51, 0.2);
+  --glass-bg: rgba(255, 255, 255, 0.78);
+  --glass-border: rgba(59, 56, 51, 0.08);
+  --code-bg: rgba(59, 56, 51, 0.05);
+
+  /* ── 柔和投影（替代霓虹发光） ── */
+  --shadow-sm: 0 1px 3px rgba(59, 56, 51, 0.07);
+  --shadow-md: 0 4px 16px rgba(59, 56, 51, 0.09);
+  --shadow-lg: 0 10px 32px rgba(59, 56, 51, 0.12);
 
   /* ── Typography ── */
   /* 外链 Google Fonts 在部分网络不可达且阻塞渲染，已移除；本机装有则用，否则系统字体兜底 */
-  --font-display: 'Orbitron', 'Segoe UI', system-ui, sans-serif;
-  --font-body: 'DM Sans', 'Segoe UI', system-ui, -apple-system, 'Microsoft YaHei', sans-serif;
+  --font-display: 'Segoe UI', system-ui, -apple-system, 'Microsoft YaHei', sans-serif;
+  --font-body: 'Segoe UI', system-ui, -apple-system, 'Microsoft YaHei', sans-serif;
 
   /* ── Motion ── */
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);

@@ -151,6 +151,7 @@ async function submit() {
   backdrop-filter: blur(16px);
   border: 1px solid var(--border-subtle);
   border-radius: 18px;
+  box-shadow: var(--shadow-md);
 }
 
 .brand {
@@ -161,7 +162,6 @@ async function submit() {
 .brand-icon {
   font-size: 1.6rem;
   color: var(--manus-primary);
-  text-shadow: 0 0 16px var(--manus-glow);
 }
 
 .brand h1 {
@@ -191,8 +191,8 @@ async function submit() {
 }
 
 .mode-tabs button.active {
-  border-color: rgba(0, 229, 255, 0.35);
-  background: rgba(0, 229, 255, 0.08);
+  border-color: var(--manus-border);
+  background: var(--manus-tint);
   color: var(--manus-primary);
 }
 
@@ -214,20 +214,21 @@ async function submit() {
   padding: 0 0.8rem;
   border-radius: 10px;
   border: 1px solid var(--border-subtle);
-  background: var(--bg-elevated);
+  background: var(--bg-surface);
   color: var(--text-primary);
   font-size: 0.88rem;
   outline: none;
-  transition: border-color 0.2s ease;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .field input:focus {
-  border-color: rgba(0, 229, 255, 0.4);
+  border-color: var(--manus-border);
+  box-shadow: 0 0 0 3px var(--manus-tint);
 }
 
 .error {
   font-size: 0.78rem;
-  color: #ff6b81;
+  color: var(--bad);
   margin-bottom: 0.8rem;
 }
 
@@ -237,16 +238,17 @@ async function submit() {
   border: none;
   border-radius: 11px;
   background: var(--manus-primary);
-  color: var(--bg-deep);
+  color: #fff;
   font-size: 0.9rem;
   font-weight: 700;
   cursor: pointer;
   transition: all 0.25s ease;
-  box-shadow: 0 0 16px var(--manus-glow-soft);
+  box-shadow: var(--shadow-sm);
 }
 
 .submit-btn:hover:not(:disabled) {
-  box-shadow: 0 0 24px var(--manus-glow);
+  background: var(--manus-secondary);
+  box-shadow: var(--shadow-md);
 }
 
 .submit-btn:disabled {

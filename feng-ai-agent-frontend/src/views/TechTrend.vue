@@ -581,7 +581,7 @@ function isHistoricalTag(tag) {
   align-items: center;
   gap: 1rem;
   padding: 0.75rem 1.25rem;
-  background: rgba(5, 5, 16, 0.8);
+  background: var(--glass-bg);
   backdrop-filter: blur(20px);
   border-bottom: 1px solid var(--border-subtle);
 }
@@ -601,9 +601,9 @@ function isHistoricalTag(tag) {
 }
 
 .back-btn:hover {
-  border-color: var(--manus-primary);
+  border-color: var(--manus-border);
   color: var(--manus-primary);
-  box-shadow: 0 0 12px var(--manus-glow-soft);
+  background: var(--manus-tint);
 }
 
 .header-center {
@@ -618,7 +618,6 @@ function isHistoricalTag(tag) {
   height: 8px;
   border-radius: 50%;
   background: var(--manus-primary);
-  box-shadow: 0 0 8px var(--manus-glow);
 }
 
 .trend-header h2 {
@@ -650,16 +649,17 @@ function isHistoricalTag(tag) {
 }
 
 .topics-btn:hover {
-  border-color: var(--manus-primary);
+  border-color: var(--manus-border);
   color: var(--manus-primary);
+  background: var(--manus-tint);
 }
 
 .regen-btn {
   height: 36px;
   padding: 0 0.9rem;
   border-radius: 10px;
-  border: 1px solid rgba(0, 229, 255, 0.2);
-  background: rgba(0, 229, 255, 0.06);
+  border: 1px solid var(--manus-border);
+  background: var(--manus-tint);
   color: var(--manus-primary);
   font-family: var(--font-display);
   font-size: 0.7rem;
@@ -670,7 +670,7 @@ function isHistoricalTag(tag) {
 
 .regen-btn:hover:not(:disabled) {
   border-color: var(--manus-primary);
-  box-shadow: 0 0 16px var(--manus-glow-soft);
+  box-shadow: var(--shadow-sm);
 }
 
 .regen-btn:disabled {
@@ -685,7 +685,7 @@ function isHistoricalTag(tag) {
   position: sticky;
   top: 61px;
   z-index: 9;
-  background: rgba(5, 5, 16, 0.8);
+  background: var(--glass-bg);
   backdrop-filter: blur(20px);
   border-bottom: 1px solid var(--border-subtle);
 }
@@ -716,8 +716,8 @@ function isHistoricalTag(tag) {
 }
 
 .tab.active {
-  border-color: rgba(0, 229, 255, 0.25);
-  background: rgba(0, 229, 255, 0.08);
+  border-color: var(--manus-border);
+  background: var(--manus-tint);
   color: var(--manus-primary);
 }
 
@@ -775,20 +775,20 @@ function isHistoricalTag(tag) {
 }
 
 .date-chip:hover {
-  border-color: var(--manus-primary);
+  border-color: var(--manus-border);
   color: var(--manus-primary);
 }
 
 .date-chip.active {
-  border-color: rgba(0, 229, 255, 0.35);
-  background: rgba(0, 229, 255, 0.1);
+  border-color: var(--manus-border);
+  background: var(--manus-tint);
   color: var(--manus-primary);
 }
 
 /* 周报条目上的日期角标：和主题标签区分开 */
 .tag.date-tag {
   color: var(--text-muted);
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--code-bg);
   border-color: var(--border-subtle);
   font-variant-numeric: tabular-nums;
 }
@@ -806,9 +806,9 @@ function isHistoricalTag(tag) {
 .warn {
   font-size: 0.78rem;
   line-height: 1.7;
-  color: #ffb86b;
-  background: rgba(255, 184, 107, 0.08);
-  border: 1px solid rgba(255, 184, 107, 0.25);
+  color: var(--warn);
+  background: var(--warn-tint);
+  border: 1px solid var(--warn-border);
   border-radius: 10px;
   padding: 0.55rem 0.8rem;
   margin-bottom: 1.25rem;
@@ -823,10 +823,10 @@ function isHistoricalTag(tag) {
 
 .trend-item {
   padding: 1rem 1.1rem;
-  background: var(--bg-card);
-  backdrop-filter: blur(12px);
+  background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: 14px;
+  box-shadow: var(--shadow-sm);
   animation: itemIn 0.4s var(--ease-out-expo) both;
 }
 
@@ -849,8 +849,8 @@ function isHistoricalTag(tag) {
   padding: 0.2rem 0.5rem;
   border-radius: 6px;
   color: var(--manus-primary);
-  background: rgba(0, 229, 255, 0.08);
-  border: 1px solid rgba(0, 229, 255, 0.15);
+  background: var(--manus-tint);
+  border: 1px solid var(--manus-border);
 }
 
 .point {
@@ -907,7 +907,7 @@ function isHistoricalTag(tag) {
   display: inline-block;
   width: 34px;
   height: 34px;
-  border: 2px solid rgba(0, 229, 255, 0.15);
+  border: 2px solid var(--manus-glow-soft);
   border-top-color: var(--manus-primary);
   border-radius: 50%;
   animation: spin 0.9s linear infinite;
@@ -939,7 +939,7 @@ function isHistoricalTag(tag) {
 }
 
 .state.error .state-title {
-  color: #ff6b81;
+  color: var(--bad);
 }
 
 /* ── 主题设置弹窗 ── */
@@ -951,7 +951,7 @@ function isHistoricalTag(tag) {
   align-items: center;
   justify-content: center;
   padding: 1.25rem;
-  background: rgba(5, 5, 16, 0.6);
+  background: rgba(59, 56, 51, 0.35);
   backdrop-filter: blur(6px);
 }
 
@@ -961,9 +961,10 @@ function isHistoricalTag(tag) {
   max-height: 85vh;
   overflow-y: auto;
   padding: 1.4rem 1.5rem;
-  background: var(--bg-card);
+  background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: 16px;
+  box-shadow: var(--shadow-lg);
 }
 
 .modal-title {
@@ -1002,8 +1003,8 @@ function isHistoricalTag(tag) {
   gap: 0.35rem;
   padding: 0.3rem 0.65rem;
   border-radius: 999px;
-  border: 1px solid rgba(0, 229, 255, 0.15);
-  background: rgba(0, 229, 255, 0.08);
+  border: 1px solid var(--manus-border);
+  background: var(--manus-tint);
   color: var(--manus-primary);
   font-size: 0.78rem;
 }
@@ -1032,7 +1033,7 @@ function isHistoricalTag(tag) {
 }
 
 .chip-x:hover {
-  color: #ff6b81;
+  color: var(--bad);
 }
 
 .chip.preset {
@@ -1044,8 +1045,9 @@ function isHistoricalTag(tag) {
 }
 
 .chip.preset:hover {
-  border-color: var(--manus-primary);
+  border-color: var(--manus-border);
   color: var(--manus-primary);
+  background: var(--manus-tint);
 }
 
 .guidance-input {
@@ -1054,7 +1056,7 @@ function isHistoricalTag(tag) {
   padding: 0.55rem 0.7rem;
   border-radius: 10px;
   border: 1px solid var(--border-subtle);
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--bg-surface);
   color: var(--text-primary);
   font-size: 0.8rem;
   line-height: 1.6;
@@ -1078,7 +1080,7 @@ function isHistoricalTag(tag) {
   padding: 0 0.7rem;
   border-radius: 10px;
   border: 1px solid var(--border-subtle);
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--bg-surface);
   color: var(--text-primary);
   font-size: 0.8rem;
 }
@@ -1100,13 +1102,14 @@ function isHistoricalTag(tag) {
 }
 
 .add-btn:hover {
-  border-color: var(--manus-primary);
+  border-color: var(--manus-border);
   color: var(--manus-primary);
+  background: var(--manus-tint);
 }
 
 .modal-error {
   font-size: 0.78rem;
-  color: #ff6b81;
+  color: var(--bad);
   margin-top: 0.4rem;
 }
 
@@ -1132,8 +1135,8 @@ function isHistoricalTag(tag) {
   height: 36px;
   padding: 0 1.1rem;
   border-radius: 10px;
-  border: 1px solid rgba(0, 229, 255, 0.2);
-  background: rgba(0, 229, 255, 0.06);
+  border: 1px solid var(--manus-border);
+  background: var(--manus-tint);
   color: var(--manus-primary);
   font-size: 0.78rem;
   cursor: pointer;

@@ -192,7 +192,7 @@ onMounted(load)
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--accent, #7c6cf0);
+  background: var(--accent, var(--reflection-primary));
 }
 
 .back-btn {
@@ -231,7 +231,7 @@ onMounted(load)
   padding: 0.5rem 0.8rem;
   border-radius: 10px;
   border: 1px solid var(--border-subtle);
-  background: var(--bg-input, rgba(255, 255, 255, 0.04));
+  background: var(--bg-input, var(--bg-surface));
   color: var(--text-primary);
   font-size: 0.8rem;
 }
@@ -240,7 +240,7 @@ onMounted(load)
   padding: 0.5rem 1.1rem;
   border-radius: 10px;
   border: none;
-  background: var(--accent, #7c6cf0);
+  background: var(--accent, var(--reflection-primary));
   color: #fff;
   font-size: 0.8rem;
   cursor: pointer;
@@ -252,7 +252,7 @@ onMounted(load)
 }
 
 .error-text {
-  color: #ff7b7b;
+  color: var(--bad);
   font-size: 0.78rem;
   margin: 0.4rem 0;
 }
@@ -262,7 +262,8 @@ onMounted(load)
   border-radius: 14px;
   padding: 1rem 1.2rem;
   margin: 0.8rem 0 1.4rem;
-  background: var(--bg-card, rgba(255, 255, 255, 0.03));
+  background: var(--bg-card);
+  box-shadow: var(--shadow-sm);
 }
 
 .created-title {
@@ -282,7 +283,7 @@ onMounted(load)
   font-size: 0.72rem;
   word-break: break-all;
   color: var(--text-primary);
-  background: rgba(0, 0, 0, 0.2);
+  background: var(--code-bg);
   padding: 0.5rem 0.7rem;
   border-radius: 8px;
 }
@@ -297,7 +298,7 @@ onMounted(load)
   font-size: 0.72rem;
   line-height: 1.6;
   color: var(--text-secondary);
-  background: rgba(0, 0, 0, 0.2);
+  background: var(--code-bg);
   border-radius: 8px;
   padding: 0.7rem 0.9rem;
   overflow-x: auto;
@@ -354,6 +355,8 @@ onMounted(load)
   border: 1px solid var(--border-subtle);
   border-radius: 12px;
   padding: 0.65rem 0.9rem;
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-sm);
 }
 
 .token-item.revoked {
@@ -387,8 +390,9 @@ onMounted(load)
   font-size: 0.65rem;
   padding: 0.1rem 0.5rem;
   border-radius: 999px;
-  border: 1px solid rgba(126, 231, 135, 0.4);
-  color: #7ee787;
+  border: 1px solid var(--ok-border);
+  background: var(--ok-tint);
+  color: var(--ok);
 }
 
 .token-status.off {
@@ -399,18 +403,22 @@ onMounted(load)
 .revoke-btn {
   padding: 0.3rem 0.8rem;
   border-radius: 8px;
-  border: 1px solid rgba(255, 123, 123, 0.4);
+  border: 1px solid var(--bad-border);
   background: transparent;
-  color: #ff7b7b;
+  color: var(--bad);
   font-size: 0.72rem;
   cursor: pointer;
   flex-shrink: 0;
 }
 
+.revoke-btn:hover {
+  background: var(--bad-tint);
+}
+
 .confirm-mask {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.5);
+  background: rgba(59, 56, 51, 0.35);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -418,11 +426,12 @@ onMounted(load)
 }
 
 .confirm-card {
-  background: var(--bg-card, #1c1c24);
+  background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: 14px;
   padding: 1.2rem 1.4rem;
   max-width: 360px;
+  box-shadow: var(--shadow-lg);
 }
 
 .confirm-title {
@@ -448,7 +457,7 @@ onMounted(load)
   padding: 0.4rem 0.9rem;
   border-radius: 8px;
   border: none;
-  background: #d9534f;
+  background: var(--bad);
   color: #fff;
   font-size: 0.75rem;
   cursor: pointer;

@@ -190,7 +190,7 @@ async function generate() {
   padding: 0.75rem 1.25rem;
   position: relative;
   z-index: 10;
-  background: rgba(5, 5, 16, 0.8);
+  background: var(--glass-bg);
   backdrop-filter: blur(20px);
   border-bottom: 1px solid var(--border-subtle);
 }
@@ -210,9 +210,9 @@ async function generate() {
 }
 
 .back-btn:hover {
-  border-color: var(--reflection-primary);
+  border-color: var(--reflection-border);
   color: var(--reflection-primary);
-  box-shadow: 0 0 12px var(--reflection-glow-soft);
+  background: var(--reflection-tint);
 }
 
 .header-center {
@@ -227,7 +227,6 @@ async function generate() {
   height: 8px;
   border-radius: 50%;
   background: var(--reflection-primary);
-  box-shadow: 0 0 8px var(--reflection-glow);
   animation: pulse 2s ease-in-out infinite;
 }
 
@@ -267,17 +266,17 @@ async function generate() {
 .input-card {
   width: 100%;
   max-width: 760px;
-  background: var(--bg-card);
-  backdrop-filter: blur(16px);
+  background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: 16px;
   padding: 1.5rem;
+  box-shadow: var(--shadow-sm);
   transition: border-color 0.3s ease, box-shadow 0.3s ease;
 }
 
 .input-card:focus-within {
-  border-color: rgba(167, 139, 250, 0.3);
-  box-shadow: 0 0 24px var(--reflection-glow-soft);
+  border-color: var(--reflection-border);
+  box-shadow: 0 0 0 3px var(--reflection-tint);
 }
 
 .field-label {
@@ -334,13 +333,14 @@ async function generate() {
   font-weight: 700;
   letter-spacing: 0.08em;
   color: #fff;
-  background: var(--reflection-gradient);
-  box-shadow: 0 0 16px var(--reflection-glow-soft);
+  background: var(--reflection-primary);
+  box-shadow: var(--shadow-sm);
   transition: all 0.25s ease;
 }
 
 .generate-btn:hover:not(:disabled) {
-  box-shadow: 0 0 28px var(--reflection-glow);
+  background: var(--reflection-secondary);
+  box-shadow: var(--shadow-md);
   transform: translateY(-1px);
 }
 
@@ -380,7 +380,6 @@ async function generate() {
   font-size: 2rem;
   color: var(--reflection-primary);
   margin-bottom: 0.75rem;
-  text-shadow: 0 0 16px var(--reflection-glow);
   animation: floatY 3s ease-in-out infinite;
 }
 
@@ -397,10 +396,10 @@ async function generate() {
   width: 100%;
   max-width: 760px;
   text-align: center;
-  color: var(--love-primary);
+  color: var(--bad);
   padding: 1.5rem;
-  background: rgba(255, 62, 108, 0.06);
-  border: 1px solid rgba(255, 62, 108, 0.15);
+  background: var(--bad-tint);
+  border: 1px solid var(--bad-border);
   border-radius: 14px;
 }
 
@@ -411,17 +410,17 @@ async function generate() {
 
 .retry-btn {
   padding: 0.45rem 1.2rem;
-  border: 1px solid rgba(255, 62, 108, 0.3);
+  border: 1px solid var(--bad-border);
   border-radius: 9px;
   background: transparent;
-  color: var(--love-primary);
+  color: var(--bad);
   cursor: pointer;
   font-size: 0.8rem;
   transition: all 0.25s ease;
 }
 
 .retry-btn:hover {
-  background: rgba(255, 62, 108, 0.1);
+  background: var(--bad-tint);
 }
 
 /* ── Result Grid ── */
@@ -434,17 +433,17 @@ async function generate() {
 }
 
 .result-card {
-  background: var(--bg-card);
-  backdrop-filter: blur(16px);
+  background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: 16px;
   padding: 1.4rem;
+  box-shadow: var(--shadow-sm);
   transition: border-color 0.3s ease, box-shadow 0.3s ease, transform 0.3s ease;
 }
 
 .result-card:hover {
-  border-color: rgba(167, 139, 250, 0.25);
-  box-shadow: 0 0 24px var(--reflection-glow-soft);
+  border-color: var(--reflection-border);
+  box-shadow: var(--shadow-md);
   transform: translateY(-3px);
 }
 
@@ -468,17 +467,20 @@ async function generate() {
 
 .summary-icon {
   color: var(--reflection-primary);
-  box-shadow: 0 0 14px var(--reflection-glow-soft);
+  background: var(--reflection-tint);
+  border-color: var(--reflection-border);
 }
 
 .emotion-icon {
-  color: var(--love-secondary);
-  box-shadow: 0 0 14px var(--love-glow-soft);
+  color: var(--love-primary);
+  background: var(--love-tint);
+  border-color: var(--love-border);
 }
 
 .step-icon {
   color: var(--manus-primary);
-  box-shadow: 0 0 14px var(--manus-glow-soft);
+  background: var(--manus-tint);
+  border-color: var(--manus-border);
 }
 
 .card-title {
@@ -499,7 +501,7 @@ async function generate() {
 
 .emotion-text {
   font-weight: 600;
-  color: var(--reflection-secondary);
+  color: var(--reflection-primary);
 }
 
 /* ── Skeleton ── */
@@ -511,7 +513,7 @@ async function generate() {
   height: 12px;
   border-radius: 6px;
   margin-bottom: 0.6rem;
-  background: linear-gradient(90deg, rgba(255,255,255,0.04), rgba(255,255,255,0.1), rgba(255,255,255,0.04));
+  background: linear-gradient(90deg, rgba(59,56,51,0.05), rgba(59,56,51,0.1), rgba(59,56,51,0.05));
   background-size: 200% 100%;
   animation: shimmer 1.4s ease-in-out infinite;
 }

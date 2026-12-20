@@ -315,9 +315,6 @@ async function sendMessage() {
 
 <style scoped>
 .chat-page {
-  --ok: #4ade80;
-  --bad: #ff6b81;
-  --warn: #ffb86b;
   display: flex;
   flex-direction: column;
   height: 100vh;
@@ -365,7 +362,7 @@ async function sendMessage() {
   padding: 0.75rem 1.25rem;
   position: relative;
   z-index: 10;
-  background: rgba(5, 5, 16, 0.8);
+  background: var(--glass-bg);
   backdrop-filter: blur(20px);
   border-bottom: 1px solid var(--border-subtle);
 }
@@ -385,9 +382,9 @@ async function sendMessage() {
 }
 
 .back-btn:hover {
-  border-color: var(--manus-primary);
+  border-color: var(--manus-border);
   color: var(--manus-primary);
-  box-shadow: 0 0 12px var(--manus-glow-soft);
+  background: var(--manus-tint);
 }
 
 .header-center {
@@ -402,7 +399,6 @@ async function sendMessage() {
   height: 8px;
   border-radius: 50%;
   background: var(--manus-primary);
-  box-shadow: 0 0 8px var(--manus-glow);
   animation: pulse 2s ease-in-out infinite;
 }
 
@@ -439,8 +435,9 @@ async function sendMessage() {
 }
 
 .new-chat-btn:hover:not(:disabled) {
-  border-color: var(--manus-primary);
+  border-color: var(--manus-border);
   color: var(--manus-primary);
+  background: var(--manus-tint);
 }
 
 .new-chat-btn:disabled {
@@ -467,9 +464,8 @@ async function sendMessage() {
   justify-content: center;
   border-radius: 16px;
   color: var(--manus-primary);
-  background: rgba(0, 229, 255, 0.08);
-  border: 1px solid rgba(0, 229, 255, 0.2);
-  box-shadow: 0 0 24px var(--manus-glow-soft);
+  background: var(--manus-tint);
+  border: 1px solid var(--manus-border);
 }
 
 .welcome h3 {
@@ -509,9 +505,9 @@ async function sendMessage() {
 }
 
 .preset-item:hover {
-  border-color: rgba(0, 229, 255, 0.35);
-  background: rgba(0, 229, 255, 0.06);
-  box-shadow: 0 0 14px var(--manus-glow-soft);
+  border-color: var(--manus-border);
+  background: var(--manus-tint);
+  box-shadow: var(--shadow-sm);
 }
 
 .preset-arrow {
@@ -571,10 +567,9 @@ async function sendMessage() {
 }
 
 .message.assistant .msg-avatar {
-  background: rgba(0, 229, 255, 0.08);
+  background: var(--manus-tint);
   color: var(--manus-primary);
-  border-color: rgba(0, 229, 255, 0.15);
-  box-shadow: 0 0 12px var(--manus-glow-soft);
+  border-color: var(--manus-border);
 }
 
 .msg-bubble {
@@ -587,18 +582,18 @@ async function sendMessage() {
 }
 
 .message.user .msg-bubble {
-  background: linear-gradient(135deg, rgba(0,229,255,0.1), rgba(24,255,255,0.06));
+  background: var(--manus-tint);
   color: var(--text-primary);
-  border: 1px solid rgba(0, 229, 255, 0.12);
+  border: 1px solid var(--manus-border);
   border-bottom-right-radius: 4px;
 }
 
 .message.assistant .msg-bubble {
-  background: var(--bg-card);
-  backdrop-filter: blur(12px);
+  background: var(--bg-surface);
   color: var(--text-primary);
   border: 1px solid var(--border-subtle);
   border-bottom-left-radius: 4px;
+  box-shadow: var(--shadow-sm);
 }
 
 /* 所有内容按纯文字显示，保留换行 */
@@ -633,10 +628,9 @@ async function sendMessage() {
   letter-spacing: 0.15em;
   color: var(--manus-primary);
   padding: 0.2rem 0.55rem;
-  background: rgba(0, 229, 255, 0.08);
-  border: 1px solid rgba(0, 229, 255, 0.15);
+  background: var(--manus-tint);
+  border: 1px solid var(--manus-border);
   border-radius: 6px;
-  text-shadow: 0 0 8px var(--manus-glow);
 }
 
 .step-num {
@@ -658,16 +652,18 @@ async function sendMessage() {
 
 .msg-bubble.tool.ok .status {
   color: var(--ok);
-  border-color: rgba(74, 222, 128, 0.35);
+  border-color: var(--ok-border);
+  background: var(--ok-tint);
 }
 
 .msg-bubble.tool.bad {
-  border-color: rgba(255, 107, 129, 0.45);
+  border-color: var(--bad-border);
 }
 
 .msg-bubble.tool.bad .status {
   color: var(--bad);
-  border-color: rgba(255, 107, 129, 0.45);
+  border-color: var(--bad-border);
+  background: var(--bad-tint);
 }
 
 .tool-summary {
@@ -694,7 +690,7 @@ async function sendMessage() {
   max-height: 260px;
   overflow: auto;
   border-radius: 8px;
-  background: rgba(0, 0, 0, 0.35);
+  background: var(--code-bg);
   border: 1px solid var(--border-subtle);
   color: var(--text-secondary);
   font-family: var(--font-body);
@@ -730,21 +726,21 @@ async function sendMessage() {
   font-size: 0.8rem;
   text-decoration: none;
   color: var(--manus-primary);
-  background: rgba(0, 229, 255, 0.08);
-  border: 1px solid rgba(0, 229, 255, 0.2);
+  background: var(--manus-tint);
+  border: 1px solid var(--manus-border);
   transition: all 0.25s ease;
 }
 
 .file-link:hover,
 .download-btn:hover {
-  background: rgba(0, 229, 255, 0.16);
-  box-shadow: 0 0 14px var(--manus-glow-soft);
+  background: var(--manus-glow-soft);
+  box-shadow: var(--shadow-sm);
 }
 
 /* ── Finish ── */
 .msg-bubble.finish {
-  border-color: rgba(0, 229, 255, 0.3);
-  box-shadow: 0 0 20px var(--manus-glow-soft);
+  border-color: var(--manus-border);
+  box-shadow: var(--shadow-md);
 }
 
 .finish-head {
@@ -764,7 +760,7 @@ async function sendMessage() {
 }
 
 .msg-bubble.finish.warn {
-  border-color: rgba(255, 184, 107, 0.5);
+  border-color: var(--warn-border);
 }
 
 .msg-bubble.finish.warn .finish-head {
@@ -777,13 +773,13 @@ async function sendMessage() {
 
 /* ── Fail ── */
 .msg-bubble.fail {
-  border-color: rgba(255, 107, 129, 0.5);
-  box-shadow: 0 0 16px rgba(255, 107, 129, 0.12);
+  border-color: var(--bad-border);
+  background: var(--bad-tint);
 }
 
 .msg-bubble.fail .event-tag {
   color: var(--bad);
-  border-color: rgba(255, 107, 129, 0.45);
+  border-color: var(--bad-border);
 }
 
 /* ── Working ── */
@@ -796,7 +792,6 @@ async function sendMessage() {
   animation: blink 1s step-end infinite;
   color: var(--manus-primary);
   font-weight: 300;
-  text-shadow: 0 0 8px var(--manus-glow);
 }
 
 .event-tag {
@@ -832,7 +827,7 @@ async function sendMessage() {
   padding: 1rem 1.25rem 1.25rem;
   position: relative;
   z-index: 10;
-  background: rgba(5, 5, 16, 0.6);
+  background: var(--glass-bg);
   backdrop-filter: blur(20px);
   border-top: 1px solid var(--border-subtle);
 }
@@ -841,16 +836,17 @@ async function sendMessage() {
   display: flex;
   gap: 0.6rem;
   align-items: center;
-  background: var(--bg-elevated);
+  background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: 14px;
   padding: 0.3rem 0.3rem 0.3rem 1rem;
+  box-shadow: var(--shadow-sm);
   transition: border-color 0.3s ease, box-shadow 0.3s ease;
 }
 
 .input-container:focus-within {
-  border-color: rgba(0, 229, 255, 0.3);
-  box-shadow: 0 0 20px var(--manus-glow-soft);
+  border-color: var(--manus-border);
+  box-shadow: 0 0 0 3px var(--manus-tint);
 }
 
 .input-container input {
@@ -878,14 +874,15 @@ async function sendMessage() {
   cursor: pointer;
   transition: all 0.25s ease;
   background: var(--manus-primary);
-  color: var(--bg-deep);
+  color: #fff;
   flex-shrink: 0;
-  box-shadow: 0 0 16px var(--manus-glow-soft);
+  box-shadow: var(--shadow-sm);
   font-weight: 700;
 }
 
 .send-btn:hover:not(:disabled) {
-  box-shadow: 0 0 24px var(--manus-glow);
+  background: var(--manus-secondary);
+  box-shadow: var(--shadow-md);
   transform: scale(1.05);
 }
 

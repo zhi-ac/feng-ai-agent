@@ -261,7 +261,7 @@ async function sendMessage() {
   padding: 0.75rem 1.25rem;
   position: relative;
   z-index: 10;
-  background: rgba(5, 5, 16, 0.8);
+  background: var(--glass-bg);
   backdrop-filter: blur(20px);
   border-bottom: 1px solid var(--border-subtle);
 }
@@ -281,9 +281,9 @@ async function sendMessage() {
 }
 
 .back-btn:hover {
-  border-color: var(--love-primary);
+  border-color: var(--love-border);
   color: var(--love-primary);
-  box-shadow: 0 0 12px var(--love-glow-soft);
+  background: var(--love-tint);
 }
 
 .header-center {
@@ -298,7 +298,6 @@ async function sendMessage() {
   height: 8px;
   border-radius: 50%;
   background: var(--love-primary);
-  box-shadow: 0 0 8px var(--love-glow);
   animation: pulse 2s ease-in-out infinite;
 }
 
@@ -351,9 +350,8 @@ async function sendMessage() {
   justify-content: center;
   border-radius: 16px;
   color: var(--love-primary);
-  background: rgba(255, 62, 108, 0.1);
-  border: 1px solid rgba(255, 62, 108, 0.2);
-  box-shadow: 0 0 24px var(--love-glow-soft);
+  background: var(--love-tint);
+  border: 1px solid var(--love-border);
 }
 
 .welcome h3 {
@@ -393,9 +391,9 @@ async function sendMessage() {
 }
 
 .preset-item:hover {
-  border-color: rgba(255, 62, 108, 0.35);
-  background: rgba(255, 62, 108, 0.06);
-  box-shadow: 0 0 14px var(--love-glow-soft);
+  border-color: var(--love-border);
+  background: var(--love-tint);
+  box-shadow: var(--shadow-sm);
 }
 
 .preset-arrow {
@@ -456,10 +454,9 @@ async function sendMessage() {
 }
 
 .message.assistant .msg-avatar {
-  background: rgba(255, 62, 108, 0.1);
+  background: var(--love-tint);
   color: var(--love-primary);
-  border-color: rgba(255, 62, 108, 0.15);
-  box-shadow: 0 0 12px var(--love-glow-soft);
+  border-color: var(--love-border);
 }
 
 .msg-bubble {
@@ -472,25 +469,24 @@ async function sendMessage() {
 }
 
 .message.user .msg-bubble {
-  background: linear-gradient(135deg, rgba(255,62,108,0.15), rgba(255,107,157,0.1));
+  background: var(--love-tint);
   color: var(--text-primary);
-  border: 1px solid rgba(255, 62, 108, 0.15);
+  border: 1px solid var(--love-border);
   border-bottom-right-radius: 4px;
 }
 
 .message.assistant .msg-bubble {
-  background: var(--bg-card);
-  backdrop-filter: blur(12px);
+  background: var(--bg-surface);
   color: var(--text-primary);
   border: 1px solid var(--border-subtle);
   border-bottom-left-radius: 4px;
+  box-shadow: var(--shadow-sm);
 }
 
 .cursor {
   animation: blink 1s step-end infinite;
   color: var(--love-primary);
   font-weight: 300;
-  text-shadow: 0 0 8px var(--love-glow);
 }
 
 @keyframes blink {
@@ -515,7 +511,7 @@ async function sendMessage() {
   padding: 1rem 1.25rem 1.25rem;
   position: relative;
   z-index: 10;
-  background: rgba(5, 5, 16, 0.6);
+  background: var(--glass-bg);
   backdrop-filter: blur(20px);
   border-top: 1px solid var(--border-subtle);
 }
@@ -524,16 +520,17 @@ async function sendMessage() {
   display: flex;
   gap: 0.6rem;
   align-items: center;
-  background: var(--bg-elevated);
+  background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: 14px;
   padding: 0.3rem 0.3rem 0.3rem 1rem;
+  box-shadow: var(--shadow-sm);
   transition: border-color 0.3s ease, box-shadow 0.3s ease;
 }
 
 .input-container:focus-within {
-  border-color: rgba(255, 62, 108, 0.3);
-  box-shadow: 0 0 20px var(--love-glow-soft);
+  border-color: var(--love-border);
+  box-shadow: 0 0 0 3px var(--love-tint);
 }
 
 .input-container input {
@@ -563,11 +560,12 @@ async function sendMessage() {
   background: var(--love-primary);
   color: #fff;
   flex-shrink: 0;
-  box-shadow: 0 0 16px var(--love-glow-soft);
+  box-shadow: var(--shadow-sm);
 }
 
 .send-btn:hover:not(:disabled) {
-  box-shadow: 0 0 24px var(--love-glow);
+  background: var(--love-secondary);
+  box-shadow: var(--shadow-md);
   transform: scale(1.05);
 }
 
