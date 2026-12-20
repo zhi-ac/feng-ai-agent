@@ -83,6 +83,8 @@ public class ToolCallAgent extends ReActAgent {
             try {
                 ChatResponse chatResponse = getChatClient().prompt(prompt)
                         .tools(availableTools)
+                        // 工具上下文（如沙箱的 userId）随调用传给工具，模型看不到
+                        .toolContext(getToolContext())
                         .call()
                         .chatResponse();
                 return handleThinkResponse(chatResponse);
@@ -170,8 +172,15 @@ public class ToolCallAgent extends ReActAgent {
         if (!toolCallChatResponse.hasToolCalls()) {
             return "没有工具需要调用";
         }
-        // 调用工具
-        Prompt prompt = new Prompt(getMessageList(), this.chatOptions);
+        // 调用工具。DefaultToolCallingManager 只认 Prompt 里 options 携带的回调与上下文：
+        // 1）工具回调必须在这里显式带上，不能指望 think 阶段 ChatClient.tools(...) 的注册结果；
+        // 2）工具上下文（如沙箱 userId）也从这里读出并传给工具方法，模型看不到。
+        DashScopeChatOptions actOptions = DashScopeChatOptions.builder()
+                .withProxyToolCalls(true)
+                .withFunctionCallbacks(List.of(availableTools))
+                .withToolContext(getToolContext())
+                .build();
+        Prompt prompt = new Prompt(getMessageList(), actOptions);
         ToolExecutionResult toolExecutionResult = toolCallingManager.executeToolCalls(prompt, toolCallChatResponse);
         // 记录消息上下文，conversationHistory 已经包含了助手消息和工具调用返回的结果
         setMessageList(toolExecutionResult.conversationHistory());

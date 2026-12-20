@@ -16,6 +16,7 @@
         <h2>技术动向</h2>
       </div>
       <div class="header-actions">
+        <UserBar />
         <button class="topics-btn" @click="openSettings">主题设置</button>
         <button v-if="tab !== 'archive'" class="regen-btn" :disabled="loading" @click="regenerate">
           {{ loading ? '生成中…' : '重新生成' }}
@@ -50,6 +51,16 @@
           <p class="state-title">生成失败</p>
           <p class="state-detail">{{ error }}</p>
           <p class="state-sub">可以点右上角的「重新生成」再试一次。</p>
+        </div>
+
+        <!-- 今天的简报还没生成（游客浏览不触发生成，登录后可生成） -->
+        <div v-else-if="!digest" class="state">
+          <p class="state-title">今天的简报还没有生成</p>
+          <p class="state-sub" v-if="!auth.user">
+            浏览已生成的简报不需要登录；生成今天的简报会调用大模型，请先
+            <a class="inline-link" href="/login?redirect=/tech-trend">登录</a>。
+          </p>
+          <p class="state-sub" v-else>点右上角的「重新生成」即可生成今天的简报（消耗 1 次任务额度）。</p>
         </div>
 
         <!-- 空简报 -->
@@ -104,10 +115,14 @@
         </div>
 
         <div v-else-if="weekly === null && !error" class="state">
-          <p class="state-title">日报还不够，暂时归纳不出本周综述</p>
-          <p class="state-sub">
+          <p class="state-title">本周综述还没有生成</p>
+          <p class="state-sub" v-if="!auth.user">
+            浏览已生成的综述不需要登录；生成综述会调用大模型，请先
+            <a class="inline-link" href="/login?redirect=/tech-trend">登录</a>。
+          </p>
+          <p class="state-sub" v-else>
             周报是把已有的每日简报再聚合一次，至少要积累 {{ MIN_WEEKLY_DAYS }} 天的日报。
-            每天打开一次「今日」页面就会生成当天的简报。
+            日报够数后点右上角「重新生成」即可归纳（消耗 1 次任务额度）。
           </p>
         </div>
 
@@ -247,6 +262,8 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import request from '../utils/request'
+import { auth, loadMe } from '../utils/auth'
+import UserBar from '../components/UserBar.vue'
 
 // 生成是一次同步请求（日报约 30～40 秒，周报聚合约 15 秒），所以这些请求单独放宽到 180 秒
 const TIMEOUT = 180000
@@ -408,8 +425,12 @@ async function load(regenerate) {
     const response = regenerate
       ? await request.post('/ai/tech-trend/today/regenerate', null, { timeout: TIMEOUT })
       : await request.get('/ai/tech-trend/today', { timeout: TIMEOUT })
-    digest.value = response.data
-    if (regenerate) refreshArchiveDates()
+    // 204：今天还没生成且当前是游客（浏览不触发生成），显示登录引导
+    digest.value = response.status === 204 || !response.data ? null : response.data
+    if (regenerate) {
+      refreshArchiveDates()
+      loadMe() // 刷新剩余任务次数
+    }
   } catch (e) {
     error.value = describeError(e)
     // 首次加载就失败时没有可显示的内容
@@ -427,8 +448,15 @@ async function loadWeekly(regenerate) {
     const response = regenerate
       ? await request.post('/ai/tech-trend/weekly/regenerate', null, { timeout: TIMEOUT })
       : await request.get('/ai/tech-trend/weekly', { timeout: TIMEOUT })
-    // 204 表示日报还不够，axios 的 data 是空字符串
+    // 204 表示日报还不够或游客未生成，axios 的 data 是空字符串
     weekly.value = response.status === 204 || !response.data ? null : response.data
+    if (regenerate) {
+      loadMe()
+      // 登录用户点了重新生成还是 204：日报天数不够，给出明确原因而不是"未生成"
+      if (response.status === 204) {
+        error.value = `日报还不够 ${MIN_WEEKLY_DAYS} 天，暂时归纳不出本周综述。先在「今日」页面积累几天日报再来。`
+      }
+    }
   } catch (e) {
     error.value = describeError(e)
     if (!regenerate) weekly.value = null
@@ -706,6 +734,15 @@ function isHistoricalTag(tag) {
   font-size: 0.78rem;
   color: var(--text-muted);
   margin-bottom: 1.25rem;
+}
+
+.inline-link {
+  color: var(--manus-primary);
+  text-decoration: none;
+}
+
+.inline-link:hover {
+  text-decoration: underline;
 }
 
 .meta.archive-meta {

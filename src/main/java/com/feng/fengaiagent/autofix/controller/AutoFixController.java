@@ -11,6 +11,10 @@ import com.feng.fengaiagent.autofix.port.LogPlatform;
 import com.feng.fengaiagent.autofix.store.TicketQueue;
 import com.feng.fengaiagent.autofix.service.VerifyService;
 import com.feng.fengaiagent.shared.AppPaths;
+import com.feng.fengaiagent.shared.auth.AuthUser;
+import com.feng.fengaiagent.shared.auth.CurrentUser;
+import com.feng.fengaiagent.shared.quota.QuotaService;
+import com.feng.fengaiagent.shared.quota.QuotaStore;
 import jakarta.annotation.Resource;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -62,6 +66,9 @@ public class AutoFixController {
     @Resource
     private AppPaths appPaths;
 
+    @Resource
+    private QuotaService quotaService;
+
     /**
      * 开始一次运行：领一张单子并处理到"等待人工确认"，过程事件流式推送
      */
@@ -98,6 +105,19 @@ public class AutoFixController {
      */
     private SseEmitter stream(RunAction action) {
         SseEmitter emitter = new SseEmitter(600000L);
+        // 登录 + 任务额度：一次运行含多轮模型调用（docs/production/design.md §4.1）。
+        // 超额发 quota_exceeded 事件后关流（EventSource 收不到 429 状态码）；智能体流程零改动
+        AuthUser user = CurrentUser.require();
+        if (!quotaService.tryAcquire(user.id(), user.tier(), QuotaStore.Kind.TASK)) {
+            try {
+                emitter.send(SseEmitter.event().name("quota_exceeded")
+                        .data(QuotaService.exceededMessage(QuotaStore.Kind.TASK)));
+            } catch (IOException | IllegalStateException ignored) {
+                // 连接已断
+            }
+            emitter.complete();
+            return emitter;
+        }
         String runId = RunIds.next();
         CompletableFuture.runAsync(() -> {
             try {

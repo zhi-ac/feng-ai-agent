@@ -17,6 +17,7 @@
       </div>
       <button class="new-chat-btn" @click="startNewChat" :disabled="loading" title="开始新对话（清空多轮记忆）">新对话</button>
       <span class="chat-id">MANUS</span>
+      <UserBar />
     </div>
 
     <div class="chat-messages" ref="messagesRef">
@@ -185,6 +186,8 @@
 <script setup>
 import { ref, nextTick, onUnmounted } from 'vue'
 import { getApiBaseUrl } from '../utils/api'
+import { loadMe } from '../utils/auth'
+import UserBar from '../components/UserBar.vue'
 
 // 预设任务与智能体真实具备的工具一一对应：搜索 / 抓取 / 文件+PDF / 资源下载
 const presetTasks = [
@@ -268,7 +271,8 @@ async function sendMessage() {
   const params = new URLSearchParams({ message: text })
   if (conversationId) params.set('conversationId', conversationId)
 
-  eventSource = new EventSource(`${getApiBaseUrl()}/api/ai/manus/chat?${params.toString()}`)
+  // withCredentials：开发环境跨端口也要带上登录 Cookie
+  eventSource = new EventSource(`${getApiBaseUrl()}/api/ai/manus/chat?${params.toString()}`, { withCredentials: true })
 
   // 按事件类型分别处理，事件名与后端约定
   listen('conversation', (data) => { conversationId = data.conversationId })
@@ -277,10 +281,21 @@ async function sendMessage() {
   listen('finish', (data) => {
     finished = true
     pushAssistant({ type: 'finish', ...data })
+    loadMe() // 刷新右上角剩余任务次数
   })
   listen('fail', (data) => {
     finished = true
     pushAssistant({ type: 'fail', message: data.message })
+  })
+
+  // 今日任务额度用完：服务端进模型前拒绝（JSON 载荷，与其余事件一致）
+  listen('quota_exceeded', (data) => {
+    finished = true
+    eventSource.close()
+    eventSource = null
+    loading.value = false
+    pushAssistant({ type: 'fail', message: data.message || '今日智能体任务额度已用完，明天再来吧' })
+    loadMe()
   })
 
   eventSource.onerror = () => {

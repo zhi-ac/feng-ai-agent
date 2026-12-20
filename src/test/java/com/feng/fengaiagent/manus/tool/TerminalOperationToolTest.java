@@ -9,7 +9,7 @@ class TerminalOperationToolTest {
     void executeTerminalCommand() {
         TerminalOperationTool terminalOperationTool = new TerminalOperationTool();
         String command = "dir";
-        String result = terminalOperationTool.executeTerminalCommand(command);
+        String result = terminalOperationTool.executeTerminalCommand(command, null);
         Assertions.assertNotNull(result);
     }
 }

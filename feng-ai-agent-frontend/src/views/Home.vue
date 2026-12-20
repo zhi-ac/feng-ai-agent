@@ -1,5 +1,9 @@
 <template>
   <div class="home">
+    <!-- 登录态顶栏：用户名 / 剩余次数 / 退出；游客显示登录入口 -->
+    <div class="home-userbar">
+      <UserBar />
+    </div>
     <!-- Animated background grid -->
     <div class="grid-bg"></div>
     <div class="grid-overlay"></div>
@@ -138,6 +142,8 @@
 </template>
 
 <script setup>
+import UserBar from '../components/UserBar.vue'
+
 function particleStyle(i) {
   const x = Math.random() * 100
   const y = Math.random() * 100
@@ -171,6 +177,18 @@ function particleStyle(i) {
   overflow-y: auto;
   overflow-x: hidden;
   background: var(--bg-deep);
+}
+
+.home-userbar {
+  position: fixed;
+  top: 0.9rem;
+  right: 1.25rem;
+  z-index: 30;
+  padding: 0.35rem 0.7rem;
+  border-radius: 12px;
+  background: rgba(5, 5, 16, 0.6);
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--border-subtle);
 }
 
 /* ── Background Grid（固定在视口上，页面滚动时背景不动） ── */

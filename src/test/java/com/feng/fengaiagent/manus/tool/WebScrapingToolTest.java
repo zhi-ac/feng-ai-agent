@@ -13,7 +13,7 @@ class WebScrapingToolTest {
     void scrapeWebPage() {
         WebScrapingTool webScrapingTool = new WebScrapingTool();
         String url = "https://www.baidu.com";
-        String result = webScrapingTool.scrapeWebPage(url);
+        String result = webScrapingTool.scrapeWebPage(url, null);
         Assertions.assertNotNull(result);
     }
 

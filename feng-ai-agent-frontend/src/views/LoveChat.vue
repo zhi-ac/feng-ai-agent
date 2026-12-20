@@ -15,11 +15,8 @@
         <span class="header-dot"></span>
         <h2>AI 恋爱大师</h2>
       </div>
-      <label class="tier-toggle" title="模拟付费用户：过载时优先放行">
-        <input type="checkbox" v-model="paidTier" />
-        <span>模拟付费</span>
-      </label>
       <span class="chat-id">{{ chatId.slice(0, 8) }}</span>
+      <UserBar />
     </div>
 
     <div class="chat-messages" ref="messagesRef">
@@ -40,7 +37,8 @@
           </button>
         </div>
         <p class="welcome-hint">
-          右上角「模拟付费」开关：系统过载时，付费用户会被优先放行，免费用户可能收到繁忙提示或降级回答（缓存兜底 / 小模型）
+          当前账号级别：{{ auth.user?.tier === 'paid' ? '付费' : '免费' }}（由服务端决定）。
+          系统过载时付费用户优先放行，免费用户可能收到繁忙提示或降级回答（缓存兜底 / 小模型）；每天有免费对话额度，右上角可查看剩余次数
         </p>
       </div>
 
@@ -93,6 +91,8 @@
 import { ref, nextTick, onMounted, onUnmounted } from 'vue'
 import { generateChatId } from '../utils/chat'
 import { getApiBaseUrl } from '../utils/api'
+import { auth, loadMe } from '../utils/auth'
+import UserBar from '../components/UserBar.vue'
 
 const presetQuestions = [
   '刚认识一个心动的女生，第一句话怎么开口不显得尴尬？',
@@ -104,7 +104,6 @@ const chatId = ref('')
 const messages = ref([])
 const inputText = ref('')
 const loading = ref(false)
-const paidTier = ref(false)
 const messagesRef = ref(null)
 let eventSource = null
 // 回车防抖：300ms 内连击只发一次（按钮已有 loading 禁用，这里防键盘连击）
@@ -148,6 +147,8 @@ function finishStream() {
     eventSource.close()
     eventSource = null
   }
+  // 刷新右上角剩余次数（本次已消耗 1 次对话额度）
+  loadMe()
   scrollToBottom()
 }
 
@@ -169,13 +170,14 @@ async function sendMessage() {
   const aiMsgIndex = messages.value.length - 1
   scrollToBottom()
 
+  // tier 不再由前端传：服务端按登录用户表判定；会话归属由服务端加用户命名空间
   const params = new URLSearchParams({
     message: text,
-    chatId: chatId.value,
-    tier: paidTier.value ? 'paid' : 'free'
+    chatId: chatId.value
   })
 
-  eventSource = new EventSource(`${getApiBaseUrl()}/api/ai/love_app/chat/sse?${params.toString()}`)
+  // withCredentials：开发环境跨端口也要带上登录 Cookie
+  eventSource = new EventSource(`${getApiBaseUrl()}/api/ai/love_app/chat/sse?${params.toString()}`, { withCredentials: true })
 
   eventSource.onmessage = (event) => {
     messages.value[aiMsgIndex].content += event.data
@@ -193,6 +195,14 @@ async function sendMessage() {
   eventSource.addEventListener('degraded', (event) => {
     messages.value[aiMsgIndex].degraded = event.data
     scrollToBottom()
+  })
+
+  // 今日额度用完：服务端进模型前拒绝
+  eventSource.addEventListener('quota_exceeded', (event) => {
+    messages.value[aiMsgIndex].content = event.data || '今日对话额度已用完，明天再来吧'
+    messages.value[aiMsgIndex].loading = false
+    loadMe()
+    finishStream()
   })
 
   eventSource.onerror = () => {
@@ -310,21 +320,6 @@ async function sendMessage() {
   font-size: 0.65rem;
   color: var(--text-muted);
   letter-spacing: 0.1em;
-}
-
-.tier-toggle {
-  display: flex;
-  align-items: center;
-  gap: 0.3rem;
-  font-size: 0.7rem;
-  color: var(--text-secondary);
-  cursor: pointer;
-  user-select: none;
-}
-
-.tier-toggle input {
-  accent-color: var(--love-primary);
-  cursor: pointer;
 }
 
 .degraded-tag {

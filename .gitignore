@@ -25,8 +25,12 @@ output/
 .springBeans
 .sts4-cache
 
+./skills-lock.json
+
 # workbuddy
 .workbuddy/
+
+.agents/
 
 ### IntelliJ IDEA ###
 .idea

@@ -16,6 +16,7 @@
         <h2>Mini Reflection</h2>
       </div>
       <span class="header-tag">REFLECT</span>
+      <UserBar />
     </div>
 
     <div class="content">
@@ -111,6 +112,8 @@
 <script setup>
 import { ref } from 'vue'
 import request from '../utils/request'
+import { loadMe } from '../utils/auth'
+import UserBar from '../components/UserBar.vue'
 
 const inputText = ref('')
 const result = ref(null)
@@ -133,6 +136,7 @@ async function generate() {
     error.value = msg
   } finally {
     loading.value = false
+    loadMe() // 刷新右上角剩余对话次数（成功失败都已计额度）
   }
 }
 </script>

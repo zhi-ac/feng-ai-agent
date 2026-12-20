@@ -17,7 +17,7 @@ public class ResourceDownloadToolTest {
         ResourceDownloadTool tool = new ResourceDownloadTool(tempDir.toString());
         String url = "https://www.codefather.cn/logo.png";
         String fileName = "logo.png";
-        String result = tool.downloadResource(url, fileName);
+        String result = tool.downloadResource(url, fileName, null);
         assertNotNull(result);
     }
 }

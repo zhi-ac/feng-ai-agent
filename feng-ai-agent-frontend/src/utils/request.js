@@ -4,6 +4,23 @@ import { getApiBaseUrl } from './api'
 const request = axios.create({
   baseURL: getApiBaseUrl() + '/api',
   timeout: 60000,
+  // Session Cookie 认证：开发环境前后端跨端口，必须显式带 Cookie
+  withCredentials: true,
 })
+
+// 401 统一跳登录（带回跳地址）；登录/注册接口的 401 是"密码错误"，由页面自己展示
+request.interceptors.response.use(
+  (res) => res,
+  (error) => {
+    const status = error?.response?.status
+    const url = error?.config?.url || ''
+    const isAuthApi = url.includes('/auth/login') || url.includes('/auth/register')
+    if (status === 401 && !isAuthApi && !window.location.pathname.startsWith('/login')) {
+      const redirect = encodeURIComponent(window.location.pathname + window.location.search)
+      window.location.href = `/login?redirect=${redirect}`
+    }
+    return Promise.reject(error)
+  },
+)
 
 export default request

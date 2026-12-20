@@ -79,6 +79,13 @@ public class WeeklyService {
     }
 
     /**
+     * 只读本周综述缓存，不触发生成；没有返回 null。游客浏览走这个入口。
+     */
+    public WeeklyDigest readCurrentOnly() {
+        return read(currentWeek());
+    }
+
+    /**
      * 重新生成：忽略缓存，重新聚合并覆盖；日报不足时返回 null
      */
     public WeeklyDigest regenerate() {

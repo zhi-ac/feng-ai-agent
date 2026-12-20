@@ -1,6 +1,8 @@
 package com.feng.fengaiagent.manus.controller;
 
 import com.feng.fengaiagent.shared.AppPaths;
+import com.feng.fengaiagent.shared.auth.CurrentUser;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.ContentDisposition;
@@ -28,13 +30,23 @@ public class ManusFileController {
 
     private final AppPaths appPaths;
 
-    public ManusFileController(AppPaths appPaths) {
+    private final boolean sandboxEnabled;
+
+    public ManusFileController(AppPaths appPaths,
+                               @Value("${manus.sandbox.enabled:false}") boolean sandboxEnabled) {
         this.appPaths = appPaths;
+        this.sandboxEnabled = sandboxEnabled;
     }
 
     @GetMapping("/download")
     public ResponseEntity<Resource> download(@RequestParam("path") String path) throws IOException {
-        Path target = resolveInsideFileRoot(appPaths.tmpPath(), path);
+        // 沙箱开启时文件按用户分目录（tmp/users/{userId}），下载根目录同步收窄，
+        // 防止 A 用户改 path 参数下载 B 用户的文件（docs/production/design.md §5）
+        Path root = appPaths.tmpPath();
+        if (sandboxEnabled) {
+            root = root.resolve("users").resolve(String.valueOf(CurrentUser.require().id()));
+        }
+        Path target = resolveInsideFileRoot(root, path);
         if (target == null) {
             return ResponseEntity.notFound().build();
         }

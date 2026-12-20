@@ -16,6 +16,7 @@
         <h2>自动排障</h2>
       </div>
       <div class="header-actions">
+        <UserBar />
         <button class="ghost-btn" :disabled="running" @click="loadTickets">刷新</button>
         <button class="ghost-btn danger" :disabled="running" @click="resetData">重置数据</button>
         <div class="mode-switch" :class="{ disabled: running }">
@@ -174,6 +175,8 @@
 
 <script>
 import { nextTick } from 'vue'
+import { auth, ensureLoaded, loadMe } from '../utils/auth'
+import UserBar from '../components/UserBar.vue'
 
 const BASE = (import.meta.env.VITE_API_BASE_URL || '') + '/api/ai/autofix'
 
@@ -195,8 +198,15 @@ const STATUS_LABELS = {
 async function request(url, options = {}) {
   const response = await fetch(BASE + url, {
     headers: { 'Content-Type': 'application/json' },
+    // Session Cookie 认证：开发环境跨端口必须显式带 Cookie
+    credentials: 'include',
     ...options,
   })
+  if (response.status === 401) {
+    const redirect = encodeURIComponent(window.location.pathname)
+    window.location.href = `/login?redirect=${redirect}`
+    throw new Error('请先登录')
+  }
   if (!response.ok) {
     let message = response.statusText
     try {
@@ -212,6 +222,7 @@ async function request(url, options = {}) {
 
 export default {
   name: 'AutoFix',
+  components: { UserBar },
   data() {
     return {
       running: false,
@@ -263,10 +274,15 @@ export default {
       return `${BASE}/screenshot?path=${encodeURIComponent(path)}`
     },
     async loadTickets() {
-      const response = await request('/tickets')
-      this.tickets = await response.json()
-      if (this.selected) {
-        this.selectTicket(this.selected.id)
+      try {
+        const response = await request('/tickets')
+        this.tickets = await response.json()
+        if (this.selected) {
+          this.selectTicket(this.selected.id)
+        }
+      } catch (error) {
+        // 游客可读接口，失败一般是后端没启动；不阻塞页面
+        console.warn('读取工单失败', error)
       }
     },
     selectTicket(ticketId) {
@@ -278,13 +294,19 @@ export default {
       const response = await request(`/log/${ticketId}`)
       this.logText = await response.text()
     },
-    startRun() {
+    async startRun() {
+      // 运行会真实调用大模型：游客先引导登录（浏览工单/流程图不需要）
+      await ensureLoaded()
+      if (!auth.user) {
+        this.$router.push({ path: '/login', query: { redirect: '/autofix' } })
+        return
+      }
       this.running = true
       this.events = []
       this.currentStage = null
       // 图版走 /run-graph（LangGraph4j 状态图），原版走 /run；两者的 SSE 事件格式完全一致
       const endpoint = this.mode === 'graph' ? '/run-graph' : '/run'
-      const source = new EventSource(BASE + endpoint)
+      const source = new EventSource(BASE + endpoint, { withCredentials: true })
       source.addEventListener('fix-event', (message) => {
         const event = JSON.parse(message.data)
         this.events.push(event)
@@ -305,6 +327,14 @@ export default {
         source.close()
         this.running = false
         this.loadTickets()
+        loadMe() // 刷新右上角剩余任务次数
+      })
+      // 今日任务额度用完：服务端进模型前拒绝
+      source.addEventListener('quota_exceeded', (message) => {
+        this.events.push({ stage: '额度', message: message.data || '今日智能体任务额度已用完，明天再来吧' })
+        source.close()
+        this.running = false
+        loadMe()
       })
       source.addEventListener('error', (message) => {
         if (message.data) {

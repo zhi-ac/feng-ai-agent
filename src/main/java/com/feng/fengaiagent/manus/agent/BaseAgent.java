@@ -76,6 +76,10 @@ public abstract class BaseAgent {
     private AgentEventListener eventListener = event -> {
     };
 
+    // 随工具调用传给工具的上下文（例如沙箱按用户分目录用的 userId）。
+    // 纯 Map，内核不认识 Web 层；由调用方（控制器）在运行前设置
+    private java.util.Map<String, Object> toolContext = java.util.Map.of();
+
     /**
      * 同步运行代理，阻塞到任务结束。
      * 过程中的事件同样会发给监听器，整段文字结果作为返回值。

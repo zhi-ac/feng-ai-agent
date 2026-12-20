@@ -212,6 +212,14 @@ public class LoveApp {
      * @return
      */
     public String doChatWithTools(String message, String chatId) {
+        return doChatWithTools(message, chatId, java.util.Map.of());
+    }
+
+    /**
+     * 带工具上下文的版本：沙箱模式下 userId 经 ToolContext 传给工具，按用户分目录。
+     * chatId 应由调用方做好用户命名空间隔离。
+     */
+    public String doChatWithTools(String message, String chatId, java.util.Map<String, Object> toolContext) {
         ChatResponse chatResponse = chatClient
                 .prompt()
                 .user(message)
@@ -220,6 +228,7 @@ public class LoveApp {
                 // 开启日志，便于观察效果
                 .advisors(new MyLoggerAdvisor())
                 .tools(allTools)
+                .toolContext(toolContext)
                 .call()
                 .chatResponse();
         String content = chatResponse.getResult().getOutput().getText();

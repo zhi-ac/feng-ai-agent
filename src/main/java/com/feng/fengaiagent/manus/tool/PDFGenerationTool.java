@@ -7,14 +7,16 @@ import com.itextpdf.kernel.pdf.PdfDocument;
 import com.itextpdf.kernel.pdf.PdfWriter;
 import com.itextpdf.layout.Document;
 import com.itextpdf.layout.element.Paragraph;
+import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.List;
 
 /**
- * PDF 生成工具
+ * PDF 生成工具。沙箱开启时文件名白名单校验 + 按用户分目录（与文件/下载工具同一套规则）。
  */
 public class PDFGenerationTool implements ToolResultPresenter {
 
@@ -23,19 +25,34 @@ public class PDFGenerationTool implements ToolResultPresenter {
 
     private final String tmpDir;
 
+    private final boolean sandboxEnabled;
+
     /**
      * @param tmpDir 临时目录，PDF 保存在它下面的 pdf 子目录
      */
     public PDFGenerationTool(String tmpDir) {
+        this(tmpDir, false);
+    }
+
+    public PDFGenerationTool(String tmpDir, boolean sandboxEnabled) {
         this.tmpDir = tmpDir;
+        this.sandboxEnabled = sandboxEnabled;
     }
 
     @Tool(description = "Generate a PDF file with given content", returnDirect = false)
     public String generatePDF(
             @ToolParam(description = "Name of the file to save the generated PDF") String fileName,
-            @ToolParam(description = "Content to be included in the PDF") String content) {
-        String fileDir = tmpDir + "/pdf";
+            @ToolParam(description = "Content to be included in the PDF") String content,
+            ToolContext toolContext) {
+        Long userId = sandboxEnabled ? ToolSandbox.userId(toolContext) : null;
+        String fileDir = ToolSandbox.rootFor(tmpDir, userId) + "/pdf";
+        if (sandboxEnabled && !ToolSandbox.isSafeFileName(fileName)) {
+            return "Error generating PDF: invalid file name: " + fileName;
+        }
         String filePath = fileDir + "/" + fileName;
+        if (sandboxEnabled && !ToolSandbox.insideRoot(Path.of(fileDir), Path.of(filePath))) {
+            return "Error generating PDF: invalid file name: " + fileName;
+        }
         try {
             // 创建目录
             FileUtil.mkdir(fileDir);

@@ -1,5 +1,6 @@
 package com.feng.fengaiagent.manus.tool;
 
+import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 
@@ -16,8 +17,11 @@ public class TerminalOperationTool implements ToolResultPresenter {
     // 执行失败时返回信息里包含的文字
     private static final String[] FAILURE_MARKS = {"Command execution failed", "Error executing command"};
 
+    // toolContext 由框架注入（模型看不到）。本工具不使用，但签名必须声明，
+    // 否则登录用户带非空上下文调用时框架校验会抛异常（同 WebScrapingTool 的说明）
     @Tool(description = "Execute a command in the terminal")
-    public String executeTerminalCommand(@ToolParam(description = "Command to execute in the terminal") String command) {
+    public String executeTerminalCommand(@ToolParam(description = "Command to execute in the terminal") String command,
+                                         ToolContext toolContext) {
         StringBuilder output = new StringBuilder();
         try {
             ProcessBuilder builder = new ProcessBuilder("cmd.exe", "/c", command);

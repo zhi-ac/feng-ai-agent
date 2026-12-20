@@ -2,6 +2,7 @@ package com.feng.fengaiagent.manus;
 
 import com.feng.fengaiagent.shared.AppPaths;
 import com.feng.fengaiagent.manus.tool.FileOperationTool;
+import com.feng.fengaiagent.manus.tool.ManusToolCallbacks;
 import com.feng.fengaiagent.manus.tool.PDFGenerationTool;
 import com.feng.fengaiagent.manus.tool.ResourceDownloadTool;
 import com.feng.fengaiagent.manus.tool.TerminalOperationTool;
@@ -11,8 +12,9 @@ import com.feng.fengaiagent.manus.tool.ToolResultPresenter;
 import com.feng.fengaiagent.manus.tool.WebScrapingTool;
 import com.feng.fengaiagent.manus.tool.WebSearchTool;
 import org.springframework.ai.tool.ToolCallback;
-import org.springframework.ai.tool.ToolCallbacks;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -27,9 +29,14 @@ import java.util.List;
 @Configuration
 public class ManusConfig {
 
+    /**
+     * 工具沙箱开关：local 默认关（保持开发体验，终端工具可用），prod 默认开。
+     * 开启时终端工具不注册，文件/下载/PDF 按用户分目录并做路径与 URL 校验。
+     */
     @Bean
-    public FileOperationTool fileOperationTool(AppPaths appPaths) {
-        return new FileOperationTool(appPaths.tmpDir());
+    public FileOperationTool fileOperationTool(AppPaths appPaths,
+                                               @Value("${manus.sandbox.enabled:false}") boolean sandbox) {
+        return new FileOperationTool(appPaths.tmpDir(), sandbox);
     }
 
     @Bean
@@ -43,18 +50,25 @@ public class ManusConfig {
     }
 
     @Bean
-    public ResourceDownloadTool resourceDownloadTool(AppPaths appPaths) {
-        return new ResourceDownloadTool(appPaths.tmpDir());
+    public ResourceDownloadTool resourceDownloadTool(AppPaths appPaths,
+                                                     @Value("${manus.sandbox.enabled:false}") boolean sandbox) {
+        return new ResourceDownloadTool(appPaths.tmpDir(), sandbox);
     }
 
+    /**
+     * 终端工具只在沙箱关闭时注册（local 开发演示用）。
+     * 公网环境任意命令执行没有可靠的黑名单防线，开启沙箱直接不给这个工具。
+     */
     @Bean
+    @ConditionalOnProperty(name = "manus.sandbox.enabled", havingValue = "false", matchIfMissing = true)
     public TerminalOperationTool terminalOperationTool() {
         return new TerminalOperationTool();
     }
 
     @Bean
-    public PDFGenerationTool pdfGenerationTool(AppPaths appPaths) {
-        return new PDFGenerationTool(appPaths.tmpDir());
+    public PDFGenerationTool pdfGenerationTool(AppPaths appPaths,
+                                               @Value("${manus.sandbox.enabled:false}") boolean sandbox) {
+        return new PDFGenerationTool(appPaths.tmpDir(), sandbox);
     }
 
     @Bean
@@ -63,25 +77,27 @@ public class ManusConfig {
     }
 
     /**
-     * 超级智能体可以调用的全部工具
+     * 超级智能体可以调用的全部工具。终端工具用 ObjectProvider 取：
+     * 沙箱开启时它不注册，这里自然缺席，其余工具不受影响。
      */
     @Bean
     public ToolCallback[] allTools(FileOperationTool fileOperationTool,
                                    WebSearchTool webSearchTool,
                                    WebScrapingTool webScrapingTool,
                                    ResourceDownloadTool resourceDownloadTool,
-                                   TerminalOperationTool terminalOperationTool,
+                                   ObjectProvider<TerminalOperationTool> terminalOperationTool,
                                    PDFGenerationTool pdfGenerationTool,
                                    TerminateTool terminateTool) {
-        return ToolCallbacks.from(
+        List<Object> tools = new java.util.ArrayList<>(List.of(
                 fileOperationTool,
                 webSearchTool,
                 webScrapingTool,
                 resourceDownloadTool,
-                terminalOperationTool,
                 pdfGenerationTool,
-                terminateTool
-        );
+                terminateTool));
+        terminalOperationTool.ifAvailable(tools::add);
+        // 统一出口：剔除 schema 里的 ToolContext 参数（M6 会把它当必填参数暴露给模型）
+        return ManusToolCallbacks.from(tools.toArray());
     }
 
     /**

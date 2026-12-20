@@ -4,6 +4,7 @@ import cn.hutool.http.HttpUtil;
 import cn.hutool.json.JSONArray;
 import cn.hutool.json.JSONObject;
 import cn.hutool.json.JSONUtil;
+import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 
@@ -29,9 +30,12 @@ public class WebSearchTool implements ToolResultPresenter {
         this.apiKey = apiKey;
     }
 
+    // toolContext 由框架注入（模型看不到）。本工具不使用，但签名必须声明，
+    // 否则登录用户带非空上下文调用时框架校验会抛异常（同 WebScrapingTool 的说明）
     @Tool(description = "Search for information from Baidu Search Engine")
     public String searchWeb(
-            @ToolParam(description = "Search query keyword") String query) {
+            @ToolParam(description = "Search query keyword") String query,
+            ToolContext toolContext) {
         Map<String, Object> paramMap = new HashMap<>();
         paramMap.put("q", query);
         paramMap.put("api_key", apiKey);

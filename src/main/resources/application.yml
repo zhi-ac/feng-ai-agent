@@ -3,6 +3,10 @@ spring:
     name: feng-ai-agent
   profiles:
     active: local
+  # 认证/配额建表脚本（schema.sql，IF NOT EXISTS 幂等）
+  sql:
+    init:
+      mode: always
   ai:
     dashscope:
       chat:
@@ -38,6 +42,15 @@ server:
 app:
   tmp-dir: ${user.dir}/tmp
   data-dir: ${user.dir}/data
+  # 认证与配额存储：jdbc（PostgreSQL，正式）/ memory（兜底，重启丢账号与用量，仅开发演示）
+  auth:
+    store: jdbc
+  # 每用户每日额度（自然日重置），tier 由服务端用户表决定
+  quota:
+    free-chat-per-day: 50
+    free-task-per-day: 10
+    paid-chat-per-day: 500
+    paid-task-per-day: 100
 # loveapp 问答治理层（enabled=false 整层旁路，回到治理前行为）
 loveapp:
   guard:
@@ -56,6 +69,9 @@ loveapp:
 manus:
   # 生成对话摘要（上下文压缩）用的模型，比主模型便宜
   compressor-model: qwen-turbo
+  # 工具沙箱：local 默认关（保留终端工具、共享 tmp 目录）；prod 覆盖为 true
+  sandbox:
+    enabled: false
 # springdoc-openapi config
 springdoc:
   swagger-ui:

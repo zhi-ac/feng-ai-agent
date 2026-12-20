@@ -15,7 +15,7 @@ class WebSearchToolTest {
     void searchWeb() {
         WebSearchTool webSearchTool = new WebSearchTool(searchApiKey);
         String query = "风风儿 codefather.cn";
-        String result = webSearchTool.searchWeb(query);
+        String result = webSearchTool.searchWeb(query, null);
         Assertions.assertNotNull(result);
     }
 }

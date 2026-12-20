@@ -63,6 +63,14 @@ public class DigestService {
     }
 
     /**
+     * 只读今天的简报，不触发生成；没有返回 null。
+     * 游客浏览走这个入口（匿名请求不能触发花钱的模型调用），生成由登录用户的 today() 负责。
+     */
+    public Digest readTodayOnly() {
+        return readToday();
+    }
+
+    /**
      * 重新生成：忽略已有文件，按当前时刻重新走一遍并覆盖
      */
     public Digest regenerate() {

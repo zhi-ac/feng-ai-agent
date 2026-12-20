@@ -5,6 +5,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.feng.fengaiagent.manus.agent.FengManus;
 import com.feng.fengaiagent.manus.agent.context.ConversationStore;
 import com.feng.fengaiagent.manus.agent.event.AgentEvent;
+import com.feng.fengaiagent.shared.auth.AuthUser;
+import com.feng.fengaiagent.shared.auth.CurrentUser;
+import com.feng.fengaiagent.shared.quota.QuotaService;
+import com.feng.fengaiagent.shared.quota.QuotaStore;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.messages.Message;
@@ -46,24 +50,36 @@ public class ManusController {
     @Resource
     private ConversationStore conversationStore;
 
+    @Resource
+    private QuotaService quotaService;
+
     /**
-     * 流式调用 Manus 超级智能体
-     * 推送带类型的事件：conversation（会话 id，最先发）、thought（想法）、tool（工具结果）、finish（任务完成）、fail（运行出错）
+     * 流式调用 Manus 超级智能体（登录 + 任务额度）
+     * 推送带类型的事件：conversation（会话 id，最先发）、thought（想法）、tool（工具结果）、finish（任务完成）、fail（运行出错）；
+     * 超额发 quota_exceeded 事件后关流
      *
      * @param message        用户本轮任务
-     * @param conversationId 会话 id；不传或已过期时新建会话，前端后续请求带上它实现多轮记忆
+     * @param conversationId 会话 id；不传、已过期或不属于当前用户时新建会话，前端后续请求带上它实现多轮记忆
      */
     @GetMapping(value = "/chat", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter doChatWithManus(String message, String conversationId) {
+        SseEmitter sseEmitter = new SseEmitter(SSE_TIMEOUT_MILLIS);
+        AuthUser user = CurrentUser.require();
+        if (!quotaService.tryAcquire(user.id(), user.tier(), QuotaStore.Kind.TASK)) {
+            sendRaw(sseEmitter, "quota_exceeded", Map.of("message", QuotaService.exceededMessage(QuotaStore.Kind.TASK)));
+            sseEmitter.complete();
+            return sseEmitter;
+        }
         // 原型作用域：每次请求新建一个智能体实例；多轮记忆从外置存储取回灌入
         FengManus fengManus = fengManusProvider.getObject();
-        String cid = StrUtil.isNotBlank(conversationId) && conversationStore.exists(conversationId)
-                ? conversationId : conversationStore.create();
+        // 沙箱模式下工具按用户分目录，userId 经 ToolContext 传入内核（内核不认识 Web 层）
+        fengManus.setToolContext(Map.of("userId", user.id()));
+        String cid = StrUtil.isNotBlank(conversationId) && conversationStore.existsFor(conversationId, user.id())
+                ? conversationId : conversationStore.create(user.id());
         List<Message> history = conversationStore.history(cid);
         if (!history.isEmpty()) {
             fengManus.getMessageList().addAll(history);
         }
-        SseEmitter sseEmitter = new SseEmitter(SSE_TIMEOUT_MILLIS);
         // 先把会话 id 告诉前端（新会话或过期重建时前端要更新）
         sendRaw(sseEmitter, "conversation", Map.of("conversationId", cid));
         // 连接超时或者被客户端断开：让智能体做完当前这一步就停下，不再继续调用模型

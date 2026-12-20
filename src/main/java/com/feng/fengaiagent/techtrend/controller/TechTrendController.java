@@ -1,5 +1,9 @@
 package com.feng.fengaiagent.techtrend.controller;
 
+import com.feng.fengaiagent.shared.auth.AuthUser;
+import com.feng.fengaiagent.shared.auth.CurrentUser;
+import com.feng.fengaiagent.shared.quota.QuotaService;
+import com.feng.fengaiagent.shared.quota.QuotaStore;
 import com.feng.fengaiagent.techtrend.model.Digest;
 import com.feng.fengaiagent.techtrend.model.Topic;
 import com.feng.fengaiagent.techtrend.model.WeeklyDigest;
@@ -42,20 +46,45 @@ public class TechTrendController {
     @Resource
     private WeeklyService weeklyService;
 
-    /**
-     * 今天的简报：当天的文件存在就直接返回，不存在就生成后返回
-     */
-    @GetMapping("/today")
-    public Digest today() {
-        return digestService.today();
+    @Resource
+    private QuotaService quotaService;
+
+    private ResponseEntity<Map<String, String>> quotaExceeded() {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .body(Map.of("message", QuotaService.exceededMessage(QuotaStore.Kind.TASK)));
     }
 
     /**
-     * 重新生成今天的简报并覆盖
+     * 今天的简报：文件存在直接返回（读缓存不花钱、不扣额度）；
+     * 不存在时登录用户触发生成（计任务额度），游客返回 204（匿名不能触发模型调用）
+     */
+    @GetMapping("/today")
+    public ResponseEntity<?> today() {
+        Digest existing = digestService.readTodayOnly();
+        if (existing != null) {
+            return ResponseEntity.ok(existing);
+        }
+        Long userId = CurrentUser.idOrNull();
+        if (userId == null) {
+            return ResponseEntity.noContent().build();
+        }
+        AuthUser user = CurrentUser.require();
+        if (!quotaService.tryAcquire(user.id(), user.tier(), QuotaStore.Kind.TASK)) {
+            return quotaExceeded();
+        }
+        return ResponseEntity.ok(digestService.today());
+    }
+
+    /**
+     * 重新生成今天的简报并覆盖（登录 + 任务额度）
      */
     @PostMapping("/today/regenerate")
-    public Digest regenerate() {
-        return digestService.regenerate();
+    public ResponseEntity<?> regenerate() {
+        AuthUser user = CurrentUser.require();
+        if (!quotaService.tryAcquire(user.id(), user.tier(), QuotaStore.Kind.TASK)) {
+            return quotaExceeded();
+        }
+        return ResponseEntity.ok(digestService.regenerate());
     }
 
     /**
@@ -82,20 +111,36 @@ public class TechTrendController {
     }
 
     /**
-     * 本周综述：缓存存在就直接返回，不存在就聚合后返回。
-     * 日报不足 {@link WeeklyService#MIN_DAYS} 天时返回 204，前端提示"数据还不够"
+     * 本周综述：缓存存在直接返回（不扣额度）；不存在时登录用户触发聚合（计任务额度），
+     * 游客返回 204。日报不足 {@link WeeklyService#MIN_DAYS} 天时同样 204，前端提示"数据还不够"
      */
     @GetMapping("/weekly")
-    public ResponseEntity<WeeklyDigest> weekly() {
+    public ResponseEntity<?> weekly() {
+        WeeklyDigest existing = weeklyService.readCurrentOnly();
+        if (existing != null) {
+            return ResponseEntity.ok(existing);
+        }
+        Long userId = CurrentUser.idOrNull();
+        if (userId == null) {
+            return ResponseEntity.noContent().build();
+        }
+        AuthUser user = CurrentUser.require();
+        if (!quotaService.tryAcquire(user.id(), user.tier(), QuotaStore.Kind.TASK)) {
+            return quotaExceeded();
+        }
         WeeklyDigest weekly = weeklyService.current();
         return weekly == null ? ResponseEntity.noContent().build() : ResponseEntity.ok(weekly);
     }
 
     /**
-     * 重新聚合本周综述并覆盖缓存；日报不足时同样返回 204
+     * 重新聚合本周综述并覆盖缓存（登录 + 任务额度）；日报不足时同样返回 204
      */
     @PostMapping("/weekly/regenerate")
-    public ResponseEntity<WeeklyDigest> regenerateWeekly() {
+    public ResponseEntity<?> regenerateWeekly() {
+        AuthUser user = CurrentUser.require();
+        if (!quotaService.tryAcquire(user.id(), user.tier(), QuotaStore.Kind.TASK)) {
+            return quotaExceeded();
+        }
         WeeklyDigest weekly = weeklyService.regenerate();
         return weekly == null ? ResponseEntity.noContent().build() : ResponseEntity.ok(weekly);
     }

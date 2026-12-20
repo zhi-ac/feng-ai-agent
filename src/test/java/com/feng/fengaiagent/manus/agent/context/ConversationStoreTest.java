@@ -78,6 +78,21 @@ class ConversationStoreTest {
     }
 
     @Test
+    void 归属校验别人的会话读不到() {
+        ConversationStore store = new ConversationStore();
+        String mine = store.create(1L);
+        String legacy = store.create(); // 旧数据无属主
+
+        assertTrue(store.existsFor(mine, 1L));
+        assertFalse(store.existsFor(mine, 2L), "别人的 conversationId 拿过来也不能续聊");
+        assertFalse(store.existsFor(mine, null));
+        assertFalse(store.existsFor("no-such-id", 1L));
+        // 无属主的旧会话对任何人可见（兼容既有数据）
+        assertTrue(store.existsFor(legacy, 2L));
+        assertTrue(store.existsFor(legacy, null));
+    }
+
+    @Test
     void 超过容量淘汰最久未使用的会话() throws InterruptedException {
         ConversationStore store = new ConversationStore();
         store.setMaxConversations(2);

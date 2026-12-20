@@ -3,6 +3,7 @@ package com.feng.fengaiagent.manus.tool;
 import cn.hutool.core.util.StrUtil;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
+import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 
@@ -21,8 +22,12 @@ public class WebScrapingTool implements ToolResultPresenter {
 
     private static final int TIMEOUT_MILLIS = 15000;
 
+    // toolContext 由框架注入（模型看不到该参数）。本工具不使用它，但登录用户跑任务时
+    // 框架会给所有工具传非空上下文，方法签名必须声明 ToolContext，否则校验直接抛
+    // "ToolContext is not supported by the method as an argument"
     @Tool(description = "Scrape the main text content of a web page")
-    public String scrapeWebPage(@ToolParam(description = "URL of the web page to scrape") String url) {
+    public String scrapeWebPage(@ToolParam(description = "URL of the web page to scrape") String url,
+                                ToolContext toolContext) {
         try {
             Document document = Jsoup.connect(url).timeout(TIMEOUT_MILLIS).get();
             return toText(document);

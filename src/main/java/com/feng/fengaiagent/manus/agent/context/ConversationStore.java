@@ -38,13 +38,35 @@ public class ConversationStore {
     private final Map<String, Entry> conversations = new ConcurrentHashMap<>();
 
     /**
-     * 新建会话，返回会话 id
+     * 新建会话，返回会话 id（无属主，兼容旧调用/测试）
      */
     public String create() {
+        return create(null);
+    }
+
+    /**
+     * 新建会话并记录属主。属主用于归属校验：别人的 conversationId 拿过来也读不到。
+     *
+     * @param ownerId 属主用户 id；null 表示不做归属限制
+     */
+    public String create(Long ownerId) {
         evictExpired();
         String id = UUID.randomUUID().toString();
-        conversations.put(id, new Entry(new ArrayList<>()));
+        conversations.put(id, new Entry(new ArrayList<>(), ownerId));
         return id;
+    }
+
+    /**
+     * 会话是否存在且属于该用户。ownerId 为 null 的会话（旧数据）对任何人可见；
+     * 传入 userId 为 null 时只匹配无主会话。
+     */
+    public boolean existsFor(String conversationId, Long userId) {
+        evictExpired();
+        Entry entry = conversations.get(conversationId);
+        if (entry == null) {
+            return false;
+        }
+        return entry.ownerId == null || entry.ownerId.equals(userId);
     }
 
     /**
@@ -107,10 +129,16 @@ public class ConversationStore {
 
     private static class Entry {
         final List<Message> messages;
+        final Long ownerId;
         volatile long lastAccess = System.currentTimeMillis();
 
         Entry(List<Message> messages) {
+            this(messages, null);
+        }
+
+        Entry(List<Message> messages, Long ownerId) {
             this.messages = messages;
+            this.ownerId = ownerId;
         }
     }
 }
