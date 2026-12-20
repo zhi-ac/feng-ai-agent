@@ -343,15 +343,30 @@ java -jar target/*.jar
 
 ## Docker 部署
 
-后端已提供 Dockerfile，支持容器化部署：
+前后端各一个镜像，可部署到腾讯云 CloudBase 云托管（同环境两个服务，前端 nginx 走内网域名反代后端）。
 
 ```bash
-# 构建镜像
+# 后端：先打包，把 jar 拷到根目录（Dockerfile 从根目录 COPY）
+mvn clean package -DskipTests
+cp target/feng-ai-agent-0.0.1-SNAPSHOT.jar .
 docker build -t feng-ai-agent .
+# DASHSCOPE_API_KEY 必须注入（prod 配置无默认值，缺失会启动失败）
+docker run -p 8123:8123 -e DASHSCOPE_API_KEY=你的key feng-ai-agent
 
-# 运行容器
-docker run -p 8123:8123 feng-ai-agent
+# 前端：在 feng-ai-agent-frontend 目录构建（多阶段：node 构建 + nginx 托管）
+cd feng-ai-agent-frontend
+docker build -t feng-ai-agent-frontend .
+docker run -p 80:80 feng-ai-agent-frontend
 ```
+
+云托管部署要点：
+- 后端服务开启「内网访问」（服务设置 → 网络访问），拿到内网域名；前端 `nginx.conf` 的
+  `proxy_pass` 指向 `http://<后端内网域名>:8123/api/`。先部署后端、再部署前端
+  （nginx 启动时解析上游域名，后端未就绪会导致前端容器起不来）。
+- 环境变量在云托管「服务设置 → 环境变量」配置：`DASHSCOPE_API_KEY` 必填；
+  `MCP_PUBLIC_URL`、`MCP_INTERNAL_KEY` 按需覆盖。
+- 用户设置/简报等落盘数据在容器内 `/app/data`、`/app/tmp`，容器重建会丢；
+  需要持久化时挂持久卷并用 `APP_DATA_DIR`/`APP_TMP_DIR` 覆盖目录（见 application.yml 注释）。
 
 ## 项目亮点
 

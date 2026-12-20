@@ -1,6 +1,0 @@
-# 生产环境覆盖项（docs/production/design.md §5）
-manus:
-  # 沙箱开启：终端工具不注册；文件类工具按 tmp/users/{userId} 分目录；
-  # 下载禁内网地址（SSRF 防线）；文件下载接口同样按用户目录收窄
-  sandbox:
-    enabled: true

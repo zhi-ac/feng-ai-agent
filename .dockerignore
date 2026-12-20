@@ -1,0 +1,35 @@
+# 后端镜像只需要根目录的 feng-ai-agent-0.0.1-SNAPSHOT.jar + Dockerfile，
+# 其余全部排除，避免把大文件/源码/密钥配置发给构建端。
+# 注意：不要排除 *.jar（构建产物要进上下文）。
+
+.git
+.gitignore
+.gitattributes
+.idea
+.mvn
+.workbuddy
+.agents
+.vscode
+
+# 源码与构建中间产物（jar 已在根目录，不需要 target）
+src
+target
+docs
+openspec
+data
+tmp
+output
+
+# 其他子项目
+feng-ai-agent-frontend
+feng-image-search-mcp-server
+feng-mcp-gateway
+
+# 压缩包与本地文件
+*.zip
+*.md
+mvnw
+mvnw.cmd
+pom.xml
+skills-lock.json
+HELP.md

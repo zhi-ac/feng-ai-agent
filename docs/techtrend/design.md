@@ -713,3 +713,46 @@ JAVA_HOME=F:/install/java/JDK-21 mvn -o test -Dtest='DigestEvaluatorLiveTest' -D
 - live 实测：超 120 字的 5/36 条（14%），修复前是 6/12（50%）。残留超限的都是合并 3~4 个编号的长综述，可接受。
 
 **验证**：techtrend 全模块 110 离线测试全过（WeeklyValidatorTest 18 个）；周报 live 3/3 通过。
+
+---
+
+## 16. 简报/周报存 PostgreSQL（2026-12-20 已实现）
+
+> 用户要求把技术动向的数据从本地 JSON 文件改存数据库。**范围只含日报和周报**；主题配置维持文件存储不动（§13.6 的既有决策，仓库自带预设的机制不变）。
+
+### 16.1 方案：文档式存储，不拆字段建表
+
+日报/周报是"生成一次、整份读取"的缓存，没有按字段查询的需求，所以整份 JSON 存一个 JSONB 列，而不是把 items/stories 拆成关系表：
+
+- **时间字符串原样保留**（§11.3 的教训）：序列化产物和文件时代一字不差，`Digest`/`WeeklyDigest` 模型、校验器、前端全部零改动。
+- 一张表两类文档：`tech_trend_document(kind, doc_key, content JSONB, updated_at)`，联合主键 `(kind, doc_key)`。kind=`digest` 时 doc_key 是日期（`2026-12-20`），kind=`weekly` 时是 ISO 周号（`2026-W51`）——与旧文件名同形。建表走 `schema.sql` 幂等脚本（与 user_account 等同机制）。
+- UPSERT（`ON CONFLICT ... DO UPDATE`）单条语句天然原子，替代旧文件写入；"失败不写缓存"约定不变：任何一步出错不落库。
+
+### 16.2 结构：DocumentStore 接口隔离存储
+
+```
+techtrend/store/
+  DocumentStore       接口：load(key) / save(key, json) / keys()（新到旧）
+  FileDocumentStore   文件版：{dir}/{key}.json，临时文件+原子替换（离线测试与 file 兜底用）
+  JdbcDocumentStore   PostgreSQL 版：JdbcTemplate + ?::jsonb（与 shared 的 Jdbc*Store 同套路）
+```
+
+- `DigestService`/`WeeklyService` 构造器改收 `DocumentStore`；**保留旧的 `Path` 便捷构造器**（内部包 FileDocumentStore），既有 110 个离线测试一行未改、全部照跑。
+- `archiveDates()` 从"列目录过滤文件名"改为"store.keys() 过滤合法日期"；`recentDigests` 的坏文档跳过策略不变（存储层原样返回字符串，解析责任仍在服务层）。
+- JSONB 参数用 SQL 侧 `?::jsonb` 转换（Types.OTHER），不用驱动的 PGobject——postgresql 依赖是 runtime scope，不进编译类路径。
+
+### 16.3 装配与切换
+
+- `app.techtrend.store`：`jdbc`（默认）/ `file`（兜底，仍写 tmp/tech-trend/，仅开发调试）。与 `app.auth.store` 的切换风格一致。
+- **一次性自动迁移**：装配 jdbc 存储时，把 `tmp/tech-trend/`（日报）和 `tmp/tech-trend/weekly/`（周报）里**库里没有的键**迁进库；只认合法日期/周号键、先验 JSON 合法再入库；库里已有的不覆盖（以库为准）；单个坏文件跳过不阻断启动；**不删旧文件**。迁移完成后旧文件只是历史备份，不再被读写。
+- 主题配置 `TopicStore` 与 `app.data-dir` 不受影响。
+
+### 16.4 边界（不变的约定）
+
+- 互斥仍是单进程 `synchronized`：存库解决的是**持久化**（容器重建/换机器不丢缓存），不解决多实例并发一致，那个仍是已知限制（§8）。
+- 简报/周报仍是可丢弃缓存：删表里的行 = 以前删文件，重新生成即可。
+
+### 16.5 验证
+
+- techtrend 全模块离线测试 + 新增 `FileDocumentStoreTest`（9 个：读写往返、覆盖、键排序、目录缺失、坏内容原样返回、写失败不破坏旧内容）全过。
+- JdbcDocumentStore 的 SQL 与迁移逻辑需连库验证：启动后端即建表+迁移，打开技术动向页应直接显示当天已有简报（不触发重新生成）。

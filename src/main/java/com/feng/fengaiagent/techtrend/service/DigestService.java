@@ -1,30 +1,30 @@
 package com.feng.fengaiagent.techtrend.service;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.feng.fengaiagent.techtrend.model.Digest;
 import com.feng.fengaiagent.techtrend.model.DigestItem;
 import com.feng.fengaiagent.techtrend.model.RawItem;
 import com.feng.fengaiagent.techtrend.model.Topic;
 import com.feng.fengaiagent.techtrend.source.TrendSource;
+import com.feng.fengaiagent.techtrend.store.DocumentStore;
+import com.feng.fengaiagent.techtrend.store.FileDocumentStore;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
-import java.util.stream.Stream;
 
 /**
  * 简报服务：生成、读取、重新生成
  * <p>
- * 每天一个文件。任何一步出错，本次生成失败，不写文件，由人点"重新生成"。
+ * 每天一份文档，存取交给 {@link DocumentStore}（生产存 PostgreSQL，离线测试用文件版）。
+ * 任何一步出错，本次生成失败，不写存储，由人点"重新生成"。
  * 在模块配置类 TechTrendConfig 里创建。
  */
 @Slf4j
@@ -38,18 +38,24 @@ public class DigestService {
 
     private final ObjectMapper objectMapper;
 
-    private final Path digestDir;
+    private final DocumentStore store;
 
     /** 生成过程的互斥锁：同一时刻只允许一次生成 */
     private final Object lock = new Object();
 
     public DigestService(CandidateCollector collector, DigestSelector selector, TopicStore topicStore,
-                         ObjectMapper objectMapper, Path digestDir) {
+                         ObjectMapper objectMapper, DocumentStore store) {
         this.collector = collector;
         this.selector = selector;
         this.topicStore = topicStore;
         this.objectMapper = objectMapper;
-        this.digestDir = digestDir;
+        this.store = store;
+    }
+
+    /** 文件版便捷构造：行为与旧版直接读写目录一致，离线测试和文件兜底用 */
+    public DigestService(CandidateCollector collector, DigestSelector selector, TopicStore topicStore,
+                         ObjectMapper objectMapper, Path digestDir) {
+        this(collector, selector, topicStore, objectMapper, new FileDocumentStore(digestDir));
     }
 
     /**
@@ -103,36 +109,24 @@ public class DigestService {
                 result.failedSources(), topics.stream().map(Topic::getName).toList());
         write(digest);
         double seconds = (System.nanoTime() - start) / 1_000_000_000.0;
-        log.info("技术动向：生成完成，候选 {} 条，简报 {} 条，失败的源 {}，文件 {}，总耗时 {} 秒",
+        log.info("技术动向：生成完成，候选 {} 条，简报 {} 条，失败的源 {}，日期 {}，总耗时 {} 秒",
                 candidates.size(), items.size(), result.failedSources(),
-                fileOf(digestDir, digest.getDate()), String.format("%.1f", seconds));
+                digest.getDate(), String.format("%.1f", seconds));
         return digest;
     }
 
     /**
-     * 已有的简报日期，从新到旧。只认文件名是合法日期的文件，别的文件（例如周报目录）忽略
+     * 已有的简报日期，从新到旧。只认键是合法日期的文档，别的键忽略
      */
     public List<LocalDate> archiveDates() {
-        if (!Files.isDirectory(digestDir)) {
-            return List.of();
-        }
         List<LocalDate> dates = new ArrayList<>();
-        try (Stream<Path> files = Files.list(digestDir)) {
-            files.filter(Files::isRegularFile)
-                    .map(path -> path.getFileName().toString())
-                    .filter(name -> name.endsWith(".json"))
-                    .map(name -> name.substring(0, name.length() - ".json".length()))
-                    .forEach(name -> {
-                        try {
-                            dates.add(LocalDate.parse(name));
-                        } catch (DateTimeParseException ignored) {
-                            // 不是日报文件，忽略
-                        }
-                    });
-        } catch (IOException e) {
-            throw new UncheckedIOException("列出简报文件失败：" + digestDir, e);
+        for (String key : store.keys()) {
+            try {
+                dates.add(LocalDate.parse(key));
+            } catch (DateTimeParseException ignored) {
+                // 不是日报的键，忽略
+            }
         }
-        dates.sort(Comparator.reverseOrder());
         return dates;
     }
 
@@ -140,11 +134,8 @@ public class DigestService {
      * 读取指定日期的简报；没有这一天返回 null
      */
     public Digest read(LocalDate date) {
-        Path file = fileOf(digestDir, date.toString());
-        if (!Files.exists(file)) {
-            return null;
-        }
-        return read(file);
+        String json = store.load(date.toString());
+        return json == null ? null : parse(json, date.toString());
     }
 
     /**
@@ -179,25 +170,19 @@ public class DigestService {
         return read(ZonedDateTime.now(TrendSource.ZONE).toLocalDate());
     }
 
-    private Digest read(Path file) {
+    private Digest parse(String json, String key) {
         try {
-            return objectMapper.readValue(Files.readString(file, StandardCharsets.UTF_8), Digest.class);
-        } catch (IOException e) {
-            throw new UncheckedIOException("读取简报文件失败：" + file, e);
+            return objectMapper.readValue(json, Digest.class);
+        } catch (JsonProcessingException e) {
+            throw new UncheckedIOException("解析简报失败：" + key, e);
         }
     }
 
     private void write(Digest digest) {
-        Path file = fileOf(digestDir, digest.getDate());
         try {
-            Files.createDirectories(file.getParent());
-            Files.writeString(file, objectMapper.writeValueAsString(digest), StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            throw new UncheckedIOException("写入简报文件失败：" + file, e);
+            store.save(digest.getDate(), objectMapper.writeValueAsString(digest));
+        } catch (JsonProcessingException e) {
+            throw new UncheckedIOException("序列化简报失败：" + digest.getDate(), e);
         }
-    }
-
-    private static Path fileOf(Path digestDir, String date) {
-        return digestDir.resolve(date + ".json");
     }
 }

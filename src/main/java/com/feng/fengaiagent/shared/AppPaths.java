@@ -9,7 +9,7 @@ import java.nio.file.Path;
  * 应用用到的两个目录，都可以通过配置修改。
  * <p>
  * | 目录 | 配置项 | 默认值 | 放什么 |
- * | 临时目录 | app.tmp-dir | ${user.dir}/tmp | 可以丢弃、能重新生成的文件（PDF、下载、截图、简报、示例代码） |
+ * | 临时目录 | app.tmp-dir | ${user.dir}/tmp | 可以丢弃、能重新生成的文件（PDF、下载、截图、示例代码；简报/周报已迁 PostgreSQL，见 app.techtrend.store） |
  * | 数据目录 | app.data-dir | ${user.dir}/data | 丢了无法恢复的用户设置（关注的主题） |
  */
 @Component

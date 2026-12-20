@@ -28,3 +28,14 @@ CREATE TABLE IF NOT EXISTS mcp_token (
     revoked_at  TIMESTAMPTZ
 );
 CREATE INDEX IF NOT EXISTS idx_mcp_token_user ON mcp_token(user_id);
+
+-- 技术动向的简报/周报文档（docs/techtrend/design.md §16）。
+-- 整份 JSON 存 JSONB：生成一次整份读取，无按字段查询需求，时间字符串原样保留。
+-- kind: digest（日报，doc_key=日期）/ weekly（周报，doc_key=ISO 周号）。
+CREATE TABLE IF NOT EXISTS tech_trend_document (
+    kind       VARCHAR(16) NOT NULL,
+    doc_key    VARCHAR(16) NOT NULL,
+    content    JSONB       NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (kind, doc_key)
+);

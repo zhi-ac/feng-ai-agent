@@ -1,17 +1,17 @@
 package com.feng.fengaiagent.techtrend.service;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.feng.fengaiagent.techtrend.model.Digest;
 import com.feng.fengaiagent.techtrend.model.Topic;
 import com.feng.fengaiagent.techtrend.model.WeeklyDigest;
 import com.feng.fengaiagent.techtrend.model.WeeklyItem;
 import com.feng.fengaiagent.techtrend.source.TrendSource;
+import com.feng.fengaiagent.techtrend.store.DocumentStore;
+import com.feng.fengaiagent.techtrend.store.FileDocumentStore;
 import lombok.extern.slf4j.Slf4j;
 
-import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.ZonedDateTime;
@@ -24,8 +24,8 @@ import java.util.List;
  * <p>
  * 和日报一样的三条约定：
  * 1. **幂等 + 互斥**：同一周只生成一次，生成期间加锁，后到的请求等它完成后直接读缓存。
- * 2. **失败不写文件**：任何一步出错就不落盘，由前端显示失败并让用户手动重试，不自动重试。
- * 3. **缓存可丢弃**：周报存在临时目录（{@code tmp/tech-trend/weekly/}），丢了重新生成即可。
+ * 2. **失败不写存储**：任何一步出错就不落库/落盘，由前端显示失败并让用户手动重试，不自动重试。
+ * 3. **缓存可丢弃**：周报存 PostgreSQL（{@link DocumentStore}，生产），丢了重新生成即可。
  * <p>
  * 输入是日报的产物而不是重新抓取——日报已经筛选过一轮，周报只做归纳（分层聚合，见 {@link WeeklySelector}）。
  * 日报不足 {@link #MIN_DAYS} 天时不生成，返回 null 让前端提示"数据还不够"。
@@ -47,18 +47,24 @@ public class WeeklyService {
 
     private final ObjectMapper objectMapper;
 
-    private final Path weeklyDir;
+    private final DocumentStore store;
 
     /** 生成过程的互斥锁：同一时刻只允许一次周报生成 */
     private final Object lock = new Object();
 
     public WeeklyService(DigestService digestService, WeeklySelector selector, TopicStore topicStore,
-                         ObjectMapper objectMapper, Path weeklyDir) {
+                         ObjectMapper objectMapper, DocumentStore store) {
         this.digestService = digestService;
         this.selector = selector;
         this.topicStore = topicStore;
         this.objectMapper = objectMapper;
-        this.weeklyDir = weeklyDir;
+        this.store = store;
+    }
+
+    /** 文件版便捷构造：行为与旧版直接读写目录一致，离线测试和文件兜底用 */
+    public WeeklyService(DigestService digestService, WeeklySelector selector, TopicStore topicStore,
+                         ObjectMapper objectMapper, Path weeklyDir) {
+        this(digestService, selector, topicStore, objectMapper, new FileDocumentStore(weeklyDir));
     }
 
     /** 本周的 ISO 周号，例如 2026-W51 */
@@ -122,8 +128,8 @@ public class WeeklyService {
                 datesOf(digests), items, topicNames);
         write(weekly);
         double seconds = (System.nanoTime() - start) / 1_000_000_000.0;
-        log.info("技术动向周报：生成完成，日报 {} 天，条目 {} 条，综述 {} 条，文件 {}，总耗时 {} 秒",
-                digests.size(), entries.size(), items.size(), fileOf(weeklyDir, weekly.getWeek()),
+        log.info("技术动向周报：生成完成，日报 {} 天，条目 {} 条，综述 {} 条，周号 {}，总耗时 {} 秒",
+                digests.size(), entries.size(), items.size(), weekly.getWeek(),
                 String.format("%.1f", seconds));
         return weekly;
     }
@@ -141,28 +147,22 @@ public class WeeklyService {
      * 读取指定周的周报缓存；没有返回 null
      */
     public WeeklyDigest read(String week) {
-        Path file = fileOf(weeklyDir, week);
-        if (!Files.exists(file)) {
+        String json = store.load(week);
+        if (json == null) {
             return null;
         }
         try {
-            return objectMapper.readValue(Files.readString(file, StandardCharsets.UTF_8), WeeklyDigest.class);
-        } catch (IOException e) {
-            throw new UncheckedIOException("读取周报文件失败：" + file, e);
+            return objectMapper.readValue(json, WeeklyDigest.class);
+        } catch (JsonProcessingException e) {
+            throw new UncheckedIOException("解析周报失败：" + week, e);
         }
     }
 
     private void write(WeeklyDigest weekly) {
-        Path file = fileOf(weeklyDir, weekly.getWeek());
         try {
-            Files.createDirectories(file.getParent());
-            Files.writeString(file, objectMapper.writeValueAsString(weekly), StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            throw new UncheckedIOException("写入周报文件失败：" + file, e);
+            store.save(weekly.getWeek(), objectMapper.writeValueAsString(weekly));
+        } catch (JsonProcessingException e) {
+            throw new UncheckedIOException("序列化周报失败：" + weekly.getWeek(), e);
         }
-    }
-
-    private static Path fileOf(Path weeklyDir, String week) {
-        return weeklyDir.resolve(week + ".json");
     }
 }
