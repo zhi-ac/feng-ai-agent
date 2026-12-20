@@ -25,12 +25,13 @@ spring:
 #        stdio:
 #          servers-configuration: classpath:mcp-servers.json
 
+    # 实际生效的 PgVector 配置在 PgVectorVectorStoreConfig 中手动构建，此处仅作记录
     vectorstore:
       pgvector:
-      index-type: HNSW
-      distance-type: COSINE_DISTANCE
-      dimensions: 1536
-      max-document-batch-size: 10000 # Optional: Maximum number of documents per batch
+        index-type: HNSW
+        distance-type: COSINE_DISTANCE
+        dimensions: 1536
+        max-document-batch-size: 10000 # Optional: Maximum number of documents per batch
 server:
   port: 8123
   servlet:

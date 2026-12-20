@@ -1,7 +1,5 @@
 package com.feng.fengaiagent.loveapp.rag;
 
-import jakarta.annotation.Resource;
-import org.springframework.ai.document.Document;
 import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.ai.vectorstore.pgvector.PgVectorStore;
@@ -9,19 +7,16 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-import java.util.List;
-
 import static org.springframework.ai.vectorstore.pgvector.PgVectorStore.PgDistanceType.COSINE_DISTANCE;
 import static org.springframework.ai.vectorstore.pgvector.PgVectorStore.PgIndexType.HNSW;
 
 /**
- * 恋爱大师向量数据库配置（初始化阿里云的向量数据库）
+ * 恋爱大师向量数据库配置（基于 PostgreSQL + PgVector 的持久化向量库）
+ * 启动时只建连接、不加载文档；知识库入库是一次性操作，
+ * 见测试类 PgVectorVectorStoreConfigTest#ingestKnowledgeBaseOnce()
  */
-//@Configuration
+@Configuration
 public class PgVectorVectorStoreConfig {
-
-    @Resource
-    private LoveAppDocumentLoader loveAppDocumentLoader;
 
     @Bean
     public VectorStore pgVectorVectorStore(JdbcTemplate jdbcTemplate, EmbeddingModel dashscopeEmbeddingModel) {
@@ -34,9 +29,7 @@ public class PgVectorVectorStoreConfig {
                 .vectorTableName("vector_store")     // Optional: defaults to "vector_store"
                 .maxDocumentBatchSize(10000)         // Optional: defaults to 10000
                 .build();
-        // 加载文档
-        List<Document> documents = loveAppDocumentLoader.loadMarkdowns();
-        vectorStore.add(documents);
+        // 不在启动时加载文档：向量已持久化在 vector_store 表，检索直接查库
         return vectorStore;
     }
 }
