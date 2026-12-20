@@ -26,15 +26,25 @@ const router = createRouter({
   routes,
 })
 
-// 路由守卫：先静默恢复登录态（Session Cookie 还在就是已登录），再判断放行
+// 路由守卫：公开页立即放行渲染（登录态后台异步恢复，顶栏响应式更新），
+// 避免后端冷启动时 /auth/me 挂起导致整站白屏；仅需要登录态判定的页面才等待
 router.beforeEach(async (to) => {
-  await ensureLoaded()
-  if (to.meta.requiresAuth && !auth.user) {
-    return { path: '/login', query: { redirect: to.fullPath } }
+  if (to.meta.requiresAuth) {
+    await ensureLoaded()
+    if (!auth.user) {
+      return { path: '/login', query: { redirect: to.fullPath } }
+    }
+    return true
   }
-  if (to.path === '/login' && auth.user) {
-    return { path: '/' }
+  if (to.path === '/login') {
+    // 已登录用户访问登录页时跳回首页，需要等登录态恢复结果
+    await ensureLoaded()
+    if (auth.user) {
+      return { path: '/' }
+    }
+    return true
   }
+  ensureLoaded() // 不 await：首屏先渲染，登录态恢复后 UserBar 自动更新
   return true
 })
 

@@ -13,7 +13,9 @@ export const auth = reactive({
 
 export async function loadMe() {
   try {
-    const res = await request.get('/auth/me')
+    // 静默恢复登录态：单独设短超时，后端冷启动时最多等 5 秒就按游客处理，
+    // 不跟随全局 60s 超时干等（失败/超时都视为未登录）
+    const res = await request.get('/auth/me', { timeout: 5000 })
     auth.user = res.data
   } catch (e) {
     auth.user = null
@@ -23,10 +25,14 @@ export async function loadMe() {
   return auth.user
 }
 
-/** 只恢复一次；路由守卫和顶栏共用 */
+/** 只恢复一次；路由守卫和顶栏共用。并发调用共享同一个请求，避免重复发 /auth/me */
+let loadingPromise = null
 export function ensureLoaded() {
-  if (!auth.loaded) return loadMe()
-  return Promise.resolve(auth.user)
+  if (auth.loaded) return Promise.resolve(auth.user)
+  if (!loadingPromise) {
+    loadingPromise = loadMe().finally(() => { loadingPromise = null })
+  }
+  return loadingPromise
 }
 
 export async function login(username, password) {

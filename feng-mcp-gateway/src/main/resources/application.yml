@@ -2,7 +2,8 @@ spring:
   application:
     name: feng-mcp-gateway
   profiles:
-    # local 为 gitignore 的私有覆盖层（鉴权/内网地址），云上与本地统一加载；文件不存在时无副作用
+    # 本地开发默认 sse,local（local 为 gitignore 的私有覆盖层）；
+    # 云端部署由 Dockerfile 指定 sse,prod（application-prod.yml，密钥环境变量注入）
     active: sse,local
 
 server:
