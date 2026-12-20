@@ -15,3 +15,16 @@ CREATE TABLE IF NOT EXISTS quota_usage (
     used       INT    NOT NULL DEFAULT 0,
     PRIMARY KEY (user_id, usage_date, kind)
 );
+
+-- MCP 接入令牌（docs/mcp-gateway/token-auth-design.md §2.1）。
+-- 只存 SHA-256 哈希不存明文；吊销/过期为软状态，保留审计。
+CREATE TABLE IF NOT EXISTS mcp_token (
+    id          BIGSERIAL PRIMARY KEY,
+    user_id     BIGINT NOT NULL,
+    name        VARCHAR(32) NOT NULL DEFAULT 'default',
+    token_hash  CHAR(64) UNIQUE NOT NULL,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    expires_at  TIMESTAMPTZ,
+    revoked_at  TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS idx_mcp_token_user ON mcp_token(user_id);

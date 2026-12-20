@@ -9,6 +9,7 @@ import com.feng.fengmcpgateway.tools.HashEncodeTool;
 import com.feng.fengmcpgateway.tools.ImageSearchTool;
 import com.feng.fengmcpgateway.tools.RandomGeneratorTool;
 import com.feng.fengmcpgateway.tools.ReadTextFileTool;
+import com.feng.fengmcpgateway.tools.TechTrendTool;
 import com.feng.fengmcpgateway.tools.TextTools;
 import com.feng.fengmcpgateway.tools.TimeTools;
 import com.feng.fengmcpgateway.tools.UnitConvertTool;
@@ -41,7 +42,8 @@ public class GatewayConfig {
  */
     @Bean
     public ToolCallback[] realToolCallbacks(@Value("${gateway.tmp-dir}") String tmpDir,
-                                            @Value("${gateway.pexels-api-key:}") String pexelsApiKey) {
+                                            @Value("${gateway.pexels-api-key:}") String pexelsApiKey,
+                                            @Value("${gateway.techtrend-base-url:}") String techtrendBaseUrl) {
         return ToolCallbacks.from(
                 new TimeTools(),                    // Provides time-related utilities
                 new CalculatorTool(),                // Provides mathematical calculation functions
@@ -51,7 +53,8 @@ public class GatewayConfig {
                 new HashEncodeTool(),               // Provides encoding and hashing functions
                 new CronExplainTool(),              // Provides cron expression explanation
                 new ReadTextFileTool(Path.of(tmpDir)), // Provides text file reading functionality using the temp directory
-                new ImageSearchTool(pexelsApiKey)   // Provides image search functionality using Pexels API
+                new ImageSearchTool(pexelsApiKey),  // Provides image search functionality using Pexels API
+                new TechTrendTool(techtrendBaseUrl) // 主工程技术动向只读桥接（今日/归档/周报）
         );
     }
 
@@ -92,6 +95,12 @@ public class GatewayConfig {
                     "文件内容，超 2 万字截断", "{\"path\":\"notes/a.txt\"}");
             case "searchImage" -> registry.register(cb, "Pexels 关键词搜图，返回图片 URL 列表", "image",
                     "逗号分隔的图片 URL", "{\"query\":\"cat\"}");
+            case "techDigestToday" -> registry.register(cb, "今日 AI 技术动向简报（近24h，每条一句重点+原文链接）", "tech",
+                    "简报 JSON；未生成时返回 available=false 提示", "{}");
+            case "techDigestByDate" -> registry.register(cb, "按日期查技术动向归档简报（yyyy-MM-dd）", "tech",
+                    "该日简报 JSON；无归档时返回 available=false 提示", "{\"date\":\"2026-12-19\"}");
+            case "techDigestWeekly" -> registry.register(cb, "本周 AI 技术动向综述（日报分层聚合）", "tech",
+                    "周报 JSON；数据不足/未生成时返回 available=false 提示", "{}");
             default -> throw new IllegalStateException("工具缺少注册元数据（摘要/分类/示例）: " + name);
         }
     }

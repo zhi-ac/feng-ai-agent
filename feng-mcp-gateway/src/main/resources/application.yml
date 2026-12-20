@@ -2,7 +2,7 @@ spring:
   application:
     name: feng-mcp-gateway
   profiles:
-    active: sse
+    active: sse, local
 
 server:
   port: 8128
@@ -10,5 +10,16 @@ server:
 gateway:
   # readTextFile 只允许读这个目录下的文本文件
   tmp-dir: ./tmp
-  # searchImage 的 Pexels 密钥放 application-local.yml（不入库），没配也不影响其他 11 个工具
+  # searchImage 的 Pexels 密钥放 application-local.yml（不入库），没配也不影响其他工具
   pexels-api-key: ${PEXELS_API_KEY:}
+  # 技术动向三工具的上游主应用地址（含 context-path /api）。
+  # 本机开发默认 localhost:8123；Docker 同机部署用环境变量覆盖为 http://app:8123/api
+  techtrend-base-url: ${TECHTREND_BASE_URL:http://localhost:8123/api}
+  # MCP 传输层鉴权（docs/mcp-gateway/token-auth-design.md）：
+  # none 本地开发直通 / static 静态串 / introspect 主应用内省（生产）
+  auth:
+    mode: ${GATEWAY_AUTH_MODE:none}
+    token: ${GATEWAY_AUTH_TOKEN:}
+    verify-url: ${GATEWAY_AUTH_VERIFY_URL:http://localhost:8123/api/internal/mcp-token/verify}
+    # 与主应用 MCP_INTERNAL_KEY 同值，env 注入不入库
+    internal-key: ${MCP_INTERNAL_KEY:}

@@ -1,5 +1,9 @@
 package com.feng.fengaiagent.shared.auth;
 
+import com.feng.fengaiagent.shared.mcptoken.InMemoryMcpTokenStore;
+import com.feng.fengaiagent.shared.mcptoken.JdbcMcpTokenStore;
+import com.feng.fengaiagent.shared.mcptoken.McpTokenService;
+import com.feng.fengaiagent.shared.mcptoken.McpTokenStore;
 import com.feng.fengaiagent.shared.quota.InMemoryQuotaStore;
 import com.feng.fengaiagent.shared.quota.IpRateLimiter;
 import com.feng.fengaiagent.shared.quota.JdbcQuotaStore;
@@ -64,5 +68,27 @@ public class AuthConfig {
     @Bean
     public IpRateLimiter authIpRateLimiter() {
         return new IpRateLimiter(5, 60_000L);
+    }
+
+    /**
+     * MCP 令牌存储：与 userStore/quotaStore 同口径按 app.auth.store 切换
+     */
+    @Bean
+    public McpTokenStore mcpTokenStore(@Value("${app.auth.store:jdbc}") String store, JdbcTemplate jdbcTemplate) {
+        return "memory".equalsIgnoreCase(store) ? new InMemoryMcpTokenStore() : new JdbcMcpTokenStore(jdbcTemplate);
+    }
+
+    @Bean
+    public McpTokenService mcpTokenService(McpTokenStore mcpTokenStore,
+                                           @Value("${app.mcp.public-url:http://localhost:8128/sse}") String publicUrl) {
+        return new McpTokenService(mcpTokenStore, publicUrl);
+    }
+
+    /**
+     * 网关内省接口按 IP 限流：每分钟 60 次（网关有 60s 缓存，正常流量远低于此）
+     */
+    @Bean
+    public IpRateLimiter mcpVerifyRateLimiter() {
+        return new IpRateLimiter(60, 60_000L);
     }
 }

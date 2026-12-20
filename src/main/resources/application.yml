@@ -45,6 +45,13 @@ app:
   # 认证与配额存储：jdbc（PostgreSQL，正式）/ memory（兜底，重启丢账号与用量，仅开发演示）
   auth:
     store: jdbc
+  # MCP 接入令牌（docs/mcp-gateway/token-auth-design.md）
+  mcp:
+    # 生成令牌时给用户的客户端配置里的公网 SSE 地址；部署时覆盖为 https://mcp.你的域名/sse
+    public-url: ${MCP_PUBLIC_URL:http://localhost:8128/sse}
+    # 网关内省接口的服务间密钥；空 = verify 接口拒绝所有请求（fail-closed）。
+    # 生产经环境变量注入，与网关 MCP_INTERNAL_KEY 同值，不入库
+    internal-key: ${MCP_INTERNAL_KEY:}
   # 每用户每日额度（自然日重置），tier 由服务端用户表决定
   quota:
     free-chat-per-day: 50

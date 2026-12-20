@@ -25,7 +25,7 @@ output/
 .springBeans
 .sts4-cache
 
-./skills-lock.json
+skills-lock.json
 
 # workbuddy
 .workbuddy/

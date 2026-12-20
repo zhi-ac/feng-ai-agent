@@ -1,6 +1,11 @@
 # Feng AI Agent
 
-基于 Spring AI 构建的 AI 智能体应用，集成多模型调用、RAG 知识库问答、工具调用、MCP 服务和自主规划 Agent，提供完整的全栈解决方案。
+基于 Spring AI 的工程化 AI 智能体实践，围绕两条主线构建：
+
+1. **自动排障智能体 + MCP 网关**：偏工程化的主力模块——流程由程序把关、AI 负责判断的自动排障（AutoFix），以及用门面模式实现工具渐进式披露的 MCP 网关（feng-mcp-gateway）。
+2. **每日技术动向（TechTrend）**：轻量 AI 应用——每天自动聚合 AI 与开源领域动态，生成带真实原文链接的技术简报与 AI 周报。
+
+另有 ReAct 自主规划智能体（FengManus）承担技术调研与复杂任务执行，以及对话应用的高可用治理层（缓存 / 准入 / 降级）。
 
 > **线上体验地址：** 待补充
 >
@@ -12,17 +17,15 @@
 
 | 页面 | 路由 | 说明 | 截图 |
 |---|---|---|---|
-| 首页 | `/` | 各功能入口 | 待补充 |
-| AI 恋爱大师 | `/love` | 流式对话、缓存与降级提示 | 待补充 |
-| AI 超级智能体 | `/manus` | ReAct 自主规划，执行轨迹实时展示 | 待补充 |
+| 首页 | `/` | 核心应用入口 | 待补充 |
 | 自动排障 | `/autofix` | 七步流程实时进展、流程图、人工确认 | 待补充 |
+| AI 超级智能体 | `/manus` | ReAct 自主规划，执行轨迹实时展示 | 待补充 |
 | 技术动向 | `/tech-trend` | 当日简报、归档、AI 周报、主题设置 | 待补充 |
 
 <!-- 取消注释后生效
 ![首页](docs/images/home.png)
-![AI 恋爱大师](docs/images/love.png)
-![AI 超级智能体](docs/images/manus.png)
 ![自动排障](docs/images/autofix.png)
+![AI 超级智能体](docs/images/manus.png)
 ![技术动向](docs/images/tech-trend.png)
 -->
 
@@ -30,114 +33,23 @@
 
 ```
 feng-ai-agent/
-├── feng-ai-agent/                          # 后端主项目（Spring Boot）
-│   ├── src/main/java/com/feng/fengaiagent/
-│   │   ├── agent/                          # 自主规划智能体（Manus）
-│   │   ├── app/                            # 业务应用层（恋爱大师）
-│   │   ├── advisor/                        # 自定义 Advisor（日志、Re2 推理增强）
-│   │   ├── chatmemory/                     # 对话记忆持久化
-│   │   ├── config/                         # 全局配置
-│   │   ├── controller/                     # API 接口层
-│   │   ├── demo/                           # 多种 AI 调用方式示例
-│   │   ├── rag/                            # RAG 检索增强生成
-│   │   └── tools/                          # 工具集
-│   └── src/main/resources/
-│       └── document/                       # RAG 知识库文档
-├── feng-ai-agent-frontend/                  # 前端项目（Vue 3 + Vite）
-└── feng-image-search-mcp-server/           # MCP Server（图片搜索）
+├── src/main/java/com/feng/fengaiagent/     # 后端主项目（Spring Boot，按业务分包）
+│   ├── autofix/                            # 自动排障智能体（流程编排 + 程序关卡）
+│   ├── manus/                              # 自主规划智能体（ReAct 内核 + 工具集）
+│   ├── techtrend/                          # 每日技术动向（抓取 → 筛选 → 校验 → 简报/周报）
+│   ├── loveapp/                            # 对话应用与高可用治理（缓存/准入/降级）
+│   ├── advisor/                            # 自定义 Advisor（日志、Re2 推理增强）
+│   ├── chatmemory/                         # 对话记忆持久化
+│   ├── shared/                             # 跨模块共享组件
+│   └── config/                             # 全局配置
+├── feng-mcp-gateway/                        # MCP 网关（元工具 + 渐进式披露，端口 8128）
+├── feng-image-search-mcp-server/           # MCP Server（图片搜索，端口 8127）
+└── feng-ai-agent-frontend/                  # 前端项目（Vue 3 + Vite）
 ```
 
 ## 核心功能
 
-### 1. AI 恋爱大师（LoveApp）
-
-一个专注于恋爱心理领域的 AI 专家应用，支持以下对话模式：
-
-| 模式 | 说明 |
-|------|------|
-| 基础对话 | 支持多轮对话记忆（内存/文件持久化） |
-| 流式对话 | SSE 流式输出，实时响应 |
-| 结构化输出 | 生成恋爱报告（标题 + 建议列表） |
-| RAG 知识库 | 基于向量检索增强的恋爱知识问答 |
-| 工具调用 | 网页搜索、文件读写、PDF 生成等 |
-| MCP 服务 | 调用外部 MCP 服务（图片搜索等） |
-| 高可用治理 | 首问缓存、准入排队、过载保护、降级（详见下方架构图） |
-
-#### AI 恋爱大师架构图
-
-对话类 AI 应用放到真实流量下会遇到三件事：贵（同一个问题被反复问）、挤（高峰期请求堆积）、脆（模型超时或限流时直接报错）。这个模块在原有对话能力外面加了一层治理，每一层都有明确的判断依据。
-
-```mermaid
-flowchart LR
-    UI["前端 LoveChat.vue<br/>输入防抖 · 携带用户级别 tier"] --> CTRL["LoveAppController"]
-    CTRL --> GATE{"准入层 AdmissionGate<br/>FIFO 排队 + 并发闸（同时最多 4 个）"}
-
-    OM["过载监测 OverloadMonitor<br/>CPU 或排队延迟超阈值"] -.->|"抬高准入线"| GATE
-    GATE -->|"过载：低级别请求被拒"| BUSY["busy 事件<br/>提示稍后再试"]
-    GATE -->|"放行"| CACHE{"首问缓存 AnswerCacheAdvisor<br/>该会话第一问且缓存命中？"}
-
-    CACHE -->|"命中"| REPLAY["缓存回放<br/>切片 + 延迟，体验与流式一致"]
-    CACHE -->|"未命中"| MODEL["主模型 qwen-max<br/>多轮记忆 + RAG 知识库 + 工具调用"]
-
-    MODEL -->|"正常完成"| SAVE["答案写入缓存<br/>本轮问答写入对话记忆"]
-    MODEL -->|"异常或首字超时"| FB["降级 FallbackHandler<br/>① 缓存答案 ② 小模型 qwen-turbo"]
-
-    REPLAY --> SSE["SSE 流式返回"]
-    SAVE --> SSE
-    FB -->|"degraded 事件"| SSE
-    BUSY --> SSE
-```
-
-- **缓存按上下文状态分流**：同一句话在不同会话里答案不同，所以只缓存“会话里的第一问”，多轮对话直接透传，既不串答案，又把缓存用在重复率最高的地方。
-- **过载时丢低级别、保付费链路**：请求分 `free` / `paid` 两级，CPU 或排队延迟超阈值时，低级别请求直接拒绝，高级别照常排队。
-- **降级不换配置**：主模型失败时先查缓存，再切小模型；小模型在请求级别指定，不影响其他模块。
-
-### 2. FengManus 超级智能体
-
-自主规划型 AI Agent，采用 ReAct（Reasoning + Acting）模式：
-
-- **状态机驱动**：IDLE → RUNNING → FINISHED / ERROR
-- **自主规划**：最多 20 步自主思考与行动循环
-- **工具调用**：自动选择合适的工具组合完成任务
-- **流式输出**：每步执行结果实时推送（SSE）
-
-### 3. RAG 知识库
-
-支持多种向量存储和检索策略：
-
-| 存储方式 | 说明 |
-|----------|------|
-| SimpleVectorStore | 基于内存的向量存储（开发调试） |
-| PgVector | 基于 PostgreSQL 的持久化向量存储 |
-| DashScope 云知识库 | 阿里云 DashScope 知识库服务 |
-
-检索增强特性：
-- 查询重写（Query Rewrite）
-- 上下文查询增强（Contextual Query Augmenter）
-- 文档元信息过滤（按状态标签筛选）
-- 相似度阈值控制
-- AI 关键词元信息增强
-- Token 级别文档切分
-
-### 4. 工具集
-
-| 工具 | 说明 |
-|------|------|
-| WebSearchTool | 网页搜索（SearchAPI + 百度引擎） |
-| WebScrapingTool | 网页内容抓取（Jsoup） |
-| FileOperationTool | 文件读写操作 |
-| ResourceDownloadTool | 资源下载 |
-| TerminalOperationTool | 终端命令执行 |
-| PDFGenerationTool | PDF 生成（iTextPDF，支持中文字体） |
-| TerminateTool | Agent 终止信号 |
-
-### 5. MCP 服务集成
-
-- **MCP Client**：支持 SSE 和 Stdio 两种模式连接外部 MCP Server
-- **图片搜索 MCP Server**：独立微服务，基于 Pexels API 提供图片搜索能力
-- **高德地图 MCP Server**：通过 npx 集成高德地图服务
-
-### 6. 自动排障智能体（AutoFix）
+### 1. 自动排障智能体（AutoFix）
 
 AI 按固定的七步流程定位并修复 bug，中间有四道关卡由程序把关，最后由人确认结果。页面入口：`/autofix`。
 
@@ -173,7 +85,40 @@ flowchart TD
 
 详细设计见 [`docs/autofix/design.md`](docs/autofix/design.md)。
 
-### 7. 每日技术动向（TechTrend）
+### 2. MCP 网关（feng-mcp-gateway）
+
+对外只暴露 4 个元工具，真实工具藏在服务端注册表里，AI 按“发现 → 取参 → 调用”按需加载。这是一个独立模块，端口 `8128`。
+
+**解决的问题**：标准 MCP 服务会把全部工具的完整定义注入模型上下文，工具一多，还没开始干活，上下文就被工具定义占掉一大块。MCP 协议本身没有“延迟加载”能力，这个模块在应用层用门面模式（Facade）实现了渐进式披露。
+
+```mermaid
+flowchart LR
+    CLIENT["AI 模型 / 任意 MCP 客户端"]
+
+    subgraph GW["feng-mcp-gateway（端口 8128）"]
+        META["对外只暴露 4 个元工具<br/>list_tools · get_tool_schema · invoke_tool · help"]
+        GATE["invoke_tool 四道闸<br/>白名单 → 参数校验 → 引导提示 → 异常兜底"]
+        REG["ToolRegistry 注册表<br/>真实工具的完整定义只存在这里"]
+        TOOLS["12 个真实工具<br/>计算器 · 时间 · 哈希编码 · JSON 格式化<br/>日期计算 · 文本处理 · 搜图等"]
+    end
+
+    CLIENT -->|"① list_tools 找工具<br/>只返回名称和一句话说明"| META
+    META -->|"目录（不含参数定义）"| CLIENT
+    CLIENT -->|"② get_tool_schema 取参数定义"| META
+    META -->|"参数定义 + 调用示例"| CLIENT
+    CLIENT -->|"③ invoke_tool 执行"| META
+    META --> GATE --> REG --> TOOLS
+    TOOLS -->|"原样返回结果"| CLIENT
+    GATE -->|"失败：结构化错误 + 下一步指引"| CLIENT
+```
+
+- **三跳调用**：先找工具，再取参数定义，最后执行。按 12 个工具的规模实测，基线上下文从 1634 token 降到 467 token，减少 71.4%。
+- **错误即引导**：调用失败时不抛裸异常，而是返回结构化错误并附上“下一步该调哪个元工具”；连续失败两次时，服务端主动附上 `help` 摘要。
+- **参数定义零手写**：直接复用 Spring AI 的 `ToolDefinition`，注册表和校验闸门用的是同一份定义。
+
+详细设计见 [`docs/mcp-gateway/design.md`](docs/mcp-gateway/design.md)。
+
+### 3. 每日技术动向（TechTrend）
 
 每天自动生成一份 AI 与开源领域的技术简报，每条有一句中文重点和可点击的原文链接。页面入口：`/tech-trend`。
 
@@ -208,38 +153,79 @@ flowchart LR
 
 详细设计见 [`docs/techtrend/design.md`](docs/techtrend/design.md)。
 
-### 8. MCP 网关（feng-mcp-gateway）
+### 4. FengManus 超级智能体
 
-对外只暴露 4 个元工具，真实工具藏在服务端注册表里，AI 按“发现 → 取参 → 调用”按需加载。这是一个独立模块，端口 `8128`。
+自主规划型 AI Agent，采用 ReAct（Reasoning + Acting）模式，面向技术调研与复杂任务执行：
 
-**解决的问题**：标准 MCP 服务会把全部工具的完整定义注入模型上下文，工具一多，还没开始干活，上下文就被工具定义占掉一大块。MCP 协议本身没有“延迟加载”能力，这个模块在应用层用门面模式（Facade）实现了渐进式披露。
+- **状态机驱动**：IDLE → RUNNING → FINISHED / ERROR
+- **自主规划**：最多 20 步自主思考与行动循环
+- **工具调用**：自动选择合适的工具组合完成任务
+- **流式输出**：每步执行结果实时推送（SSE）
+
+### 5. 对话应用高可用治理
+
+对话类 AI 应用放到真实流量下会遇到三件事：贵（同一个问题被反复问）、挤（高峰期请求堆积）、脆（模型超时或限流时直接报错）。这一层在基础对话能力（多轮记忆、SSE 流式、结构化输出、RAG、工具调用、MCP）外面加了治理，每一层都有明确的判断依据。
 
 ```mermaid
 flowchart LR
-    CLIENT["AI 模型 / 任意 MCP 客户端"]
+    UI["前端对话页面<br/>输入防抖 · 携带用户级别 tier"] --> CTRL["对话 Controller"]
+    CTRL --> GATE{"准入层 AdmissionGate<br/>FIFO 排队 + 并发闸（同时最多 4 个）"}
 
-    subgraph GW["feng-mcp-gateway（端口 8128）"]
-        META["对外只暴露 4 个元工具<br/>list_tools · get_tool_schema · invoke_tool · help"]
-        GATE["invoke_tool 四道闸<br/>白名单 → 参数校验 → 引导提示 → 异常兜底"]
-        REG["ToolRegistry 注册表<br/>真实工具的完整定义只存在这里"]
-        TOOLS["12 个真实工具<br/>计算器 · 时间 · 哈希编码 · JSON 格式化<br/>日期计算 · 文本处理 · 搜图等"]
-    end
+    OM["过载监测 OverloadMonitor<br/>CPU 或排队延迟超阈值"] -.->|"抬高准入线"| GATE
+    GATE -->|"过载：低级别请求被拒"| BUSY["busy 事件<br/>提示稍后再试"]
+    GATE -->|"放行"| CACHE{"首问缓存 AnswerCacheAdvisor<br/>该会话第一问且缓存命中？"}
 
-    CLIENT -->|"① list_tools 找工具<br/>只返回名称和一句话说明"| META
-    META -->|"目录（不含参数定义）"| CLIENT
-    CLIENT -->|"② get_tool_schema 取参数定义"| META
-    META -->|"参数定义 + 调用示例"| CLIENT
-    CLIENT -->|"③ invoke_tool 执行"| META
-    META --> GATE --> REG --> TOOLS
-    TOOLS -->|"原样返回结果"| CLIENT
-    GATE -->|"失败：结构化错误 + 下一步指引"| CLIENT
+    CACHE -->|"命中"| REPLAY["缓存回放<br/>切片 + 延迟，体验与流式一致"]
+    CACHE -->|"未命中"| MODEL["主模型 qwen-max<br/>多轮记忆 + RAG 知识库 + 工具调用"]
+
+    MODEL -->|"正常完成"| SAVE["答案写入缓存<br/>本轮问答写入对话记忆"]
+    MODEL -->|"异常或首字超时"| FB["降级 FallbackHandler<br/>① 缓存答案 ② 小模型 qwen-turbo"]
+
+    REPLAY --> SSE["SSE 流式返回"]
+    SAVE --> SSE
+    FB -->|"degraded 事件"| SSE
+    BUSY --> SSE
 ```
 
-- **三跳调用**：先找工具，再取参数定义，最后执行。按 12 个工具的规模实测，基线上下文从 1634 token 降到 467 token，减少 71.4%。
-- **错误即引导**：调用失败时不抛裸异常，而是返回结构化错误并附上“下一步该调哪个元工具”；连续失败两次时，服务端主动附上 `help` 摘要。
-- **参数定义零手写**：直接复用 Spring AI 的 `ToolDefinition`，注册表和校验闸门用的是同一份定义。
+- **缓存按上下文状态分流**：同一句话在不同会话里答案不同，所以只缓存“会话里的第一问”，多轮对话直接透传，既不串答案，又把缓存用在重复率最高的地方。
+- **过载时丢低级别、保付费链路**：请求分 `free` / `paid` 两级，CPU 或排队延迟超阈值时，低级别请求直接拒绝，高级别照常排队。
+- **降级不换配置**：主模型失败时先查缓存，再切小模型；小模型在请求级别指定，不影响其他模块。
 
-详细设计见 [`docs/mcp-gateway/design.md`](docs/mcp-gateway/design.md)。
+### 6. RAG 知识库
+
+支持多种向量存储和检索策略：
+
+| 存储方式 | 说明 |
+|----------|------|
+| SimpleVectorStore | 基于内存的向量存储（开发调试） |
+| PgVector | 基于 PostgreSQL 的持久化向量存储 |
+| DashScope 云知识库 | 阿里云 DashScope 知识库服务 |
+
+检索增强特性：
+- 查询重写（Query Rewrite）
+- 上下文查询增强（Contextual Query Augmenter）
+- 文档元信息过滤（按状态标签筛选）
+- 相似度阈值控制
+- AI 关键词元信息增强
+- Token 级别文档切分
+
+### 7. 工具集
+
+| 工具 | 说明 |
+|------|------|
+| WebSearchTool | 网页搜索（SearchAPI + 百度引擎） |
+| WebScrapingTool | 网页内容抓取（Jsoup） |
+| FileOperationTool | 文件读写操作 |
+| ResourceDownloadTool | 资源下载 |
+| TerminalOperationTool | 终端命令执行 |
+| PDFGenerationTool | PDF 生成（iTextPDF，支持中文字体） |
+| TerminateTool | Agent 终止信号 |
+
+### 8. MCP 服务集成
+
+- **MCP Client**：支持 SSE 和 Stdio 两种模式连接外部 MCP Server
+- **图片搜索 MCP Server**：独立微服务，基于 Pexels API 提供图片搜索能力
+- **MCP 网关**：见上文第 2 节，工具渐进式披露
 
 ## 技术栈
 
@@ -252,6 +238,7 @@ flowchart LR
 | Spring AI | 1.0.0-M6 | AI 能力集成 |
 | Spring AI Alibaba | 1.0.0-M6.1 | 阿里云 DashScope 集成 |
 | LangChain4J | 1.0.0-beta2 | 备用 AI 调用框架 |
+| LangGraph4j | - | 排障流程状态图编排 |
 | PgVector | - | 向量数据库 |
 | iTextPDF | 9.1.0 | PDF 生成 |
 | Hutool | 5.8.37 | 工具类库 |
@@ -280,11 +267,9 @@ flowchart LR
 
 | 接口 | 方法 | 说明 |
 |------|------|------|
-| `/ai/love_app/chat/sync` | GET | 同步调用恋爱大师 |
-| `/ai/love_app/chat/sse` | GET | SSE Flux 流式调用 |
-| `/ai/love_app/chat/server_sent_event` | GET | ServerSentEvent 流式调用 |
-| `/ai/love_app/chat/sse_emitter` | GET | SseEmitter 流式调用（3 分钟超时） |
 | `/ai/manus/chat` | GET | Manus 超级智能体流式调用（5 分钟超时） |
+| `/ai/autofix/**` | - | 自动排障：运行、进展流、人工确认 |
+| `/ai/tech-trend/**` | - | 技术动向：当日简报、归档、周报、主题 |
 | `/health` | GET | 健康检查 |
 
 API 文档：`http://localhost:8123/api/swagger-ui.html`
@@ -342,23 +327,19 @@ npm run dev
 
 前端访问地址：`http://localhost:5173`
 
-### 4. 启动 MCP Server（可选）
+### 4. 启动 MCP Server / 网关（可选）
 
 ```bash
-# 编译 MCP Server
+# 图片搜索 MCP Server（SSE 模式，端口 8127）
 cd feng-image-search-mcp-server
 mvn clean package -DskipTests
-
-# SSE 模式启动（默认）
 java -jar target/feng-image-search-mcp-server-0.0.1-SNAPSHOT.jar
 
-# Stdio 模式启动
-java -Dspring.ai.mcp.server.stdio=true \
-     -Dspring.main.web-application-type=none \
-     -jar target/feng-image-search-mcp-server-0.0.1-SNAPSHOT.jar
+# MCP 网关（端口 8128）
+cd feng-mcp-gateway
+mvn clean package -DskipTests
+java -jar target/*.jar
 ```
-
-MCP Server 端口：`8127`
 
 ## Docker 部署
 
@@ -374,14 +355,14 @@ docker run -p 8123:8123 feng-ai-agent
 
 ## 项目亮点
 
-- **多模型支持**：集成 Spring AI Alibaba（DashScope）和 Ollama 本地模型
+- **流程可控的排障智能体**：程序编排七步流程 + 四道校验关卡 + 人工确认，AI 无法自宣“修好了”；命令式与 LangGraph4j 状态图双实现
+- **MCP 工具渐进式披露**：4 个元工具 + 服务端注册表，基线上下文实测降低 71.4%，错误返回自带下一步引导
+- **可验证的内容聚合**：模型只输出编号、程序回填真实链接，校验不通过不落盘；人工标注评测集量化查准/查全
 - **完整的 Agent 框架**：BaseAgent → ReActAgent → ToolCallAgent → FengManus 四层继承体系
+- **对话链路高可用**：首问缓存、准入排队、过载保护、双级降级
 - **多种 RAG 策略**：内存向量库、PgVector、阿里云知识库，支持查询重写和元信息过滤
 - **MCP 协议集成**：支持 SSE 和 Stdio 两种 MCP 通信模式
 - **流式输出**：多种 SSE 实现方式（Flux / ServerSentEvent / SseEmitter）
-- **对话记忆持久化**：支持内存和文件（Kryo 序列化）两种方式
-- **Re2 推理增强**：自定义 Advisor 提升大模型推理能力
-- **结构化输出**：支持 AI 响应直接映射为 Java Record
 
 ## License
 

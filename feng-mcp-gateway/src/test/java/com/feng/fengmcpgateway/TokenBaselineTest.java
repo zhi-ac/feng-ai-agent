@@ -13,7 +13,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 基线上下文 token 度量：全量暴露 12 个真实工具 vs 只暴露 4 个元工具。
+ * 基线上下文 token 度量：全量暴露全部真实工具（12 内置 + 3 技术动向）vs 只暴露 4 个元工具。
  * 口径：4 字符 ≈ 1 token（英文 JSON 的粗估，schema 以 ASCII 为主，偏差可接受）。
  * 结果打印到控制台，作为验收度量数据来源；断言降幅 ≥80%。
  */
@@ -22,7 +22,7 @@ class TokenBaselineTest {
     @Test
     void progressiveDisclosureSavesBaselineTokens() {
         GatewayConfig config = new GatewayConfig();
-        ToolCallback[] real = config.realToolCallbacks("./tmp", "");
+        ToolCallback[] real = config.realToolCallbacks("./tmp", "", "http://localhost:8123/api");
 
         int fullChars = 0;
         List<String> lines = new ArrayList<>();

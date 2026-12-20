@@ -42,6 +42,9 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/auth/register", "/auth/login", "/health").permitAll()
+                        // 网关内省接口：Security 层放行，真正的门是 X-Internal-Key + nginx 不暴露 + IP 限流
+                        // （McpTokenVerifyController，docs/mcp-gateway/token-auth-design.md §2.4）
+                        .requestMatchers("/internal/mcp-token/verify").permitAll()
                         // 只读内容游客可看（浏览不花钱）
                         .requestMatchers(HttpMethod.GET,
                                 "/ai/tech-trend/today", "/ai/tech-trend/archive", "/ai/tech-trend/archive/*",

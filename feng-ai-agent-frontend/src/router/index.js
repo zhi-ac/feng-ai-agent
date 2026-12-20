@@ -6,6 +6,7 @@ import Reflection from '../views/Reflection.vue'
 import AutoFix from '../views/AutoFix.vue'
 import TechTrend from '../views/TechTrend.vue'
 import Login from '../views/Login.vue'
+import McpTokens from '../views/McpTokens.vue'
 import { auth, ensureLoaded } from '../utils/auth'
 
 const routes = [
@@ -17,6 +18,7 @@ const routes = [
   { path: '/autofix', name: 'AutoFix', component: AutoFix },
   { path: '/tech-trend', name: 'TechTrend', component: TechTrend },
   { path: '/login', name: 'Login', component: Login },
+  { path: '/mcp-tokens', name: 'McpTokens', component: McpTokens, meta: { requiresAuth: true } },
 ]
 
 const router = createRouter({

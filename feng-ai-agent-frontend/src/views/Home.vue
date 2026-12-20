@@ -22,23 +22,24 @@
           <span class="title-line">FENG</span>
           <span class="title-accent">AI AGENT</span>
         </h1>
-        <p class="subtitle">Choose your intelligence &mdash; enter the conversation</p>
+        <p class="subtitle">自主排障 · ReAct 规划 · 技术情报 &mdash; 工程化 AI 智能体实践</p>
       </div>
 
       <div class="app-cards">
-        <div class="app-card love" @click="$router.push('/love')">
+        <div class="app-card reflection" @click="$router.push('/autofix')">
           <div class="card-glow"></div>
           <div class="card-border"></div>
           <div class="card-content">
             <div class="card-icon-wrap">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="card-svg">
-                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+                <path d="M14.7 6.3a4 4 0 0 0 5 5l-9.4 9.4a2 2 0 0 1-1 .6l-3.3.7.7-3.3a2 2 0 0 1 .6-1z"/>
+                <path d="M15 4l5 5"/>
               </svg>
             </div>
-            <h2>AI 恋爱大师</h2>
-            <p>情感咨询与恋爱指导<br/>让你的爱情更甜蜜</p>
+            <h2>自动排障智能体</h2>
+            <p>七步流程 · 四道程序关卡<br/>证据链核对 · 人工确认</p>
             <div class="card-action">
-              <span>开始对话</span>
+              <span>开始排障</span>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
                 <path d="M5 12h14M12 5l7 7-7 7"/>
               </svg>
@@ -58,51 +59,9 @@
               </svg>
             </div>
             <h2>AI 超级智能体</h2>
-            <p>全能 AI 助手<br/>解决各类复杂任务</p>
+            <p>ReAct 自主规划 · 多工具编排<br/>技术调研与复杂任务执行</p>
             <div class="card-action">
               <span>开始对话</span>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
-                <path d="M5 12h14M12 5l7 7-7 7"/>
-              </svg>
-            </div>
-          </div>
-        </div>
-
-        <div class="app-card reflection" @click="$router.push('/reflection')">
-          <div class="card-glow"></div>
-          <div class="card-border"></div>
-          <div class="card-content">
-            <div class="card-icon-wrap">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="card-svg">
-                <circle cx="12" cy="12" r="4"/>
-                <path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>
-              </svg>
-            </div>
-            <h2>Mini Reflection</h2>
-            <p>日记反思生成器<br/>总结 · 情绪 · 下一步</p>
-            <div class="card-action">
-              <span>开始生成</span>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
-                <path d="M5 12h14M12 5l7 7-7 7"/>
-              </svg>
-            </div>
-          </div>
-        </div>
-
-        <div class="app-card reflection" @click="$router.push('/autofix')">
-          <div class="card-glow"></div>
-          <div class="card-border"></div>
-          <div class="card-content">
-            <div class="card-icon-wrap">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="card-svg">
-                <path d="M14.7 6.3a4 4 0 0 0 5 5l-9.4 9.4a2 2 0 0 1-1 .6l-3.3.7.7-3.3a2 2 0 0 1 .6-1z"/>
-                <path d="M15 4l5 5"/>
-              </svg>
-            </div>
-            <h2>自动排障</h2>
-            <p>领单 · 找原因 · 修复<br/>证据链 · 人工确认</p>
-            <div class="card-action">
-              <span>开始排障</span>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
                 <path d="M5 12h14M12 5l7 7-7 7"/>
               </svg>
@@ -121,7 +80,7 @@
               </svg>
             </div>
             <h2>技术动向</h2>
-            <p>每日技术简报<br/>一眼看重点 · 点击看全文</p>
+            <p>每日 AI 技术简报 · AI 周报<br/>真实原文链接 · 一眼看重点</p>
             <div class="card-action">
               <span>查看今日动向</span>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
@@ -129,6 +88,21 @@
               </svg>
             </div>
           </div>
+        </div>
+      </div>
+
+      <!-- 次要应用：默认收起，不在首页主视觉展示；路由保持可用 -->
+      <div class="more-apps">
+        <button class="more-toggle" @click="showMore = !showMore">
+          <span>更多应用</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"
+               :style="{ transform: showMore ? 'rotate(180deg)' : 'none', transition: 'transform 0.3s ease' }">
+            <path d="M6 9l6 6 6-6"/>
+          </svg>
+        </button>
+        <div v-if="showMore" class="more-links">
+          <button class="more-link" @click="$router.push('/love')">AI 恋爱大师</button>
+          <button class="more-link" @click="$router.push('/reflection')">Mini Reflection</button>
         </div>
       </div>
     </div>
@@ -142,7 +116,11 @@
 </template>
 
 <script setup>
+import { ref } from 'vue'
 import UserBar from '../components/UserBar.vue'
+
+// 次要应用折叠区：默认收起，保持首页主视觉聚焦三个核心应用
+const showMore = ref(false)
 
 function particleStyle(i) {
   const x = Math.random() * 100
@@ -486,6 +464,53 @@ function particleStyle(i) {
 .app-card:hover .card-action {
   opacity: 1;
   transform: translateX(0);
+}
+
+/* ── More Apps（次要应用折叠区） ── */
+.more-apps {
+  margin-top: 2.5rem;
+  text-align: center;
+}
+
+.more-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+  letter-spacing: 0.08em;
+  opacity: 0.7;
+  transition: opacity 0.3s ease;
+}
+
+.more-toggle:hover {
+  opacity: 1;
+}
+
+.more-links {
+  margin-top: 0.9rem;
+  display: flex;
+  gap: 1rem;
+  justify-content: center;
+}
+
+.more-link {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 0.5rem 1.1rem;
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+  cursor: pointer;
+  transition: color 0.3s ease, border-color 0.3s ease;
+}
+
+.more-link:hover {
+  color: var(--text-primary);
+  border-color: var(--border-glow);
 }
 
 /* ── Footer Line ── */

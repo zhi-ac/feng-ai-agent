@@ -4,6 +4,7 @@
       <span class="quota" :title="'免费用户每天对话 ' + chatLimit + ' 次、任务 ' + taskLimit + ' 次'">{{ quotaText() }}</span>
       <span class="username">{{ auth.user.username }}</span>
       <span class="tier" :class="auth.user.tier">{{ auth.user.tier === 'paid' ? '付费' : '免费' }}</span>
+      <button class="logout-btn" @click="$router.push('/mcp-tokens')">MCP 接入</button>
       <button class="logout-btn" @click="doLogout">退出</button>
     </template>
     <template v-else>
