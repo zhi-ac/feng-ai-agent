@@ -17,17 +17,14 @@
       </div>
       <div class="header-actions">
         <UserBar />
-        <button class="ghost-btn" :disabled="running || guidedRunning" @click="loadTickets">刷新</button>
-        <button class="ghost-btn danger" :disabled="running || guidedRunning" @click="resetData">重置数据</button>
-        <div class="mode-switch" :class="{ disabled: running || guidedRunning }">
-          <button :class="{ on: mode === 'classic' }" :disabled="running || guidedRunning" @click="mode = 'classic'">原版</button>
-          <button :class="{ on: mode === 'graph' }" :disabled="running || guidedRunning" @click="mode = 'graph'">图版</button>
-        </div>
-        <button class="run-btn guide-btn" :disabled="running || guidedRunning" @click="startGuide">
-          <span>引导演示</span>
-        </button>
+        <span class="tip-anchor">
+          <button class="run-btn guide-btn" :class="{ 'tip-pulse': showEntryTip }" :disabled="running || guidedRunning" @click="startGuide">
+            <span>引导演示</span>
+          </button>
+          <span v-if="showEntryTip" class="tip-bubble tip-down">第一次来？点这里，手把手看 AI 修一个 bug</span>
+        </span>
         <button class="run-btn" :disabled="running || guidedRunning" @click="startRun">
-          <span v-if="!running">{{ mode === 'graph' ? '图版运行' : '开始运行' }}</span>
+          <span v-if="!running">开始运行</span>
           <span v-else class="loading-text"><span class="spinner"></span>运行中…</span>
         </button>
       </div>
@@ -52,46 +49,27 @@
             <li>看点一：AI 给出的根因必须附日志/代码原话作依据，程序逐字核对，编造会被打回重做。</li>
             <li>看点二：BUG-001 的日志提取码已过期，会触发「重新复现问题拿新日志」的兜底逻辑。</li>
             <li>看点三：跑到「待人工确认」会停下——在右侧看验证截图，由你点「确认修好 / 打回」，AI 自己无法流转单子。</li>
-            <li>「图版」是同一流程的 LangGraph4j 状态图实现，可展开上方流程图对照；「重置数据」可从头再演示。</li>
+            <li>整个流程由 LangGraph4j 状态图编排（图版实现），可展开上方流程图对照；队列表右上角的「重置数据」可从头再演示。</li>
           </ol>
         </div>
       </section>
 
-      <section v-if="guide" class="panel guide-panel" ref="guidePanel">
-        <div class="block-head">
-          <h3>引导演示 · {{ guide.headline }}</h3>
-          <div class="guide-head-actions">
-            <button v-if="guide.phase === 'walk'" class="ghost-btn small" :disabled="guide.auto" @click="toggleAutoPlay">
-              {{ guide.auto ? '停止自动播放' : '自动播放' }}
-            </button>
-            <button class="ghost-btn small danger" @click="exitGuide">退出引导</button>
-          </div>
-        </div>
-
+      <!-- 引导进行中：顶部只留窄条进度，讲解下沉到当前区块的就地横幅，操作在底部悬浮条 -->
+      <section v-if="guide && guide.phase === 'walk'" class="guide-strip">
         <ol class="guide-progress">
-          <li v-for="(step, index) in guide.steps" :key="step.key"
-              :class="{ done: index < guide.stepIndex, active: index === guide.stepIndex && guide.phase === 'walk' }">
-            {{ step.short }}
+          <li v-for="(step, index) in GUIDE_STEPS" :key="step.key"
+              :class="{ done: index < guide.stepIndex, active: index === guide.stepIndex }">
+            {{ index + 1 }} {{ step.short }}
           </li>
         </ol>
+      </section>
 
-        <div v-if="guide.phase === 'walk' && guideStep" class="guide-card">
-          <p class="guide-what">{{ guideStep.what }}</p>
-          <p class="guide-look"><strong>看哪里：</strong>{{ guideStep.look }}</p>
-          <p class="guide-term"><strong>行业术语：</strong>{{ guideStep.term }}</p>
-          <p v-if="guideStep.dynamic" class="guide-dynamic">{{ guideStep.dynamic }}</p>
-          <div v-if="guide.waiting" class="guide-waiting"><span class="spinner"></span>AI 正在真实执行这一步，稍等片刻…</div>
-          <div class="guide-actions">
-            <button v-if="guideStep.key !== 'WAITING_HUMAN'" class="run-btn" :disabled="!guideStepReady" @click="guideNext">
-              {{ guideNextLabel }}
-            </button>
-            <button v-else class="run-btn" :disabled="!guideStepReady" @click="scrollToReview">
-              {{ guideStepReady ? '去下方人工确认' : '等待 AI 执行…' }}
-            </button>
-          </div>
+      <!-- 引导结束：术语小结 / 失败提示 -->
+      <section v-else-if="guide" class="panel guide-panel" ref="guidePanel">
+        <div class="block-head">
+          <h3>引导演示 · {{ guide.headline }}</h3>
         </div>
-
-        <div v-else-if="guide.phase === 'done'" class="guide-card">
+        <div v-if="guide.phase === 'done'" class="guide-card">
           <p class="guide-what">{{ guide.doneMessage }}</p>
           <ul class="guide-terms">
             <li v-for="item in GUIDE_TERMS" :key="item.term">
@@ -103,7 +81,6 @@
             <button class="ghost-btn" @click="restartGuide">再来一遍（重置数据）</button>
           </div>
         </div>
-
         <div v-else-if="guide.phase === 'failed'" class="guide-card">
           <p class="guide-what">{{ guide.failMessage }}</p>
           <div class="guide-actions">
@@ -125,7 +102,13 @@
       </section>
 
       <div class="layout">
-        <section class="panel">
+        <section class="panel" ref="eventsPanel"
+                 :class="{ 'guide-highlight': guideFocus === 'events', 'guide-dim': guideDim('events') }">
+          <div v-if="guideFocus === 'events'" class="guide-spot">
+            <p class="guide-spot-title">第 {{ guide.stepIndex + 1 }} 步 · {{ guideStep.short }} —— {{ guideStep.what }}</p>
+            <p class="guide-spot-look">看这里：{{ guideStep.look }}</p>
+            <p class="guide-spot-term">行业术语：{{ guideStep.term }}</p>
+          </div>
           <h3>运行过程</h3>
           <ol class="stages">
             <li v-for="(stage, index) in stages" :key="stage.key"
@@ -143,8 +126,20 @@
           </div>
         </section>
 
-        <section class="panel" ref="queuePanel" :class="{ 'guide-highlight': guideFocus === 'queue' }">
-          <h3>队列表</h3>
+        <section class="panel" ref="queuePanel"
+                 :class="{ 'guide-highlight': guideFocus === 'queue', 'guide-dim': guideDim('queue') }">
+          <div v-if="guideFocus === 'queue'" class="guide-spot">
+            <p class="guide-spot-title">第 {{ guide.stepIndex + 1 }} 步 · {{ guideStep.short }} —— {{ guideStep.what }}</p>
+            <p class="guide-spot-look">看这里：{{ guideStep.look }}</p>
+            <p class="guide-spot-term">行业术语：{{ guideStep.term }}</p>
+          </div>
+          <div class="block-head">
+            <h3>队列表</h3>
+            <span class="queue-actions">
+              <button class="ghost-btn small" :disabled="running || guidedRunning" @click="loadTickets">刷新</button>
+              <button class="ghost-btn small danger" :disabled="running || guidedRunning" @click="resetData">重置数据</button>
+            </span>
+          </div>
           <table class="tickets">
             <thead>
               <tr>
@@ -176,7 +171,14 @@
             提取码：{{ selected.logCode || '无' }}
           </p>
 
-          <div class="block" ref="logBlock" :class="{ 'guide-highlight': guideFocus === 'log' }">
+          <div class="block" ref="logBlock"
+               :class="{ 'guide-highlight': guideFocus === 'log', 'guide-dim': guideDim('log') }">
+            <div v-if="guideFocus === 'log'" class="guide-spot">
+              <p class="guide-spot-title">第 {{ guide.stepIndex + 1 }} 步 · {{ guideStep.short }} —— {{ guideStep.what }}</p>
+              <p class="guide-spot-look">看这里：{{ guideStep.look }}</p>
+              <p v-if="guideStep.dynamic" class="guide-spot-dynamic">{{ guideStep.dynamic }}</p>
+              <p class="guide-spot-term">行业术语：{{ guideStep.term }}</p>
+            </div>
             <div class="block-head">
               <h4>日志</h4>
               <button class="ghost-btn small" @click="loadLog(selected.id)">查看当前日志</button>
@@ -184,7 +186,13 @@
             <pre v-if="logText" class="code">{{ logText }}</pre>
           </div>
 
-          <div class="block" ref="rootCauseBlock" :class="{ 'guide-highlight': guideFocus === 'rootCause' }">
+          <div class="block" ref="rootCauseBlock"
+               :class="{ 'guide-highlight': guideFocus === 'rootCause', 'guide-dim': guideDim('rootCause') }">
+            <div v-if="guideFocus === 'rootCause'" class="guide-spot">
+              <p class="guide-spot-title">第 {{ guide.stepIndex + 1 }} 步 · {{ guideStep.short }} —— {{ guideStep.what }}</p>
+              <p class="guide-spot-look">看这里：{{ guideStep.look }}</p>
+              <p class="guide-spot-term">行业术语：{{ guideStep.term }}</p>
+            </div>
             <h4>根因分析</h4>
             <p v-if="selected.rootCause">{{ selected.rootCause }}</p>
             <p v-else class="empty">尚未完成根因分析。</p>
@@ -199,7 +207,13 @@
             </ul>
           </div>
 
-          <div class="block" ref="screenshotBlock" :class="{ 'guide-highlight': guideFocus === 'screenshot' }">
+          <div class="block" ref="screenshotBlock"
+               :class="{ 'guide-highlight': guideFocus === 'screenshot', 'guide-dim': guideDim('screenshot') }">
+            <div v-if="guideFocus === 'screenshot'" class="guide-spot">
+              <p class="guide-spot-title">第 {{ guide.stepIndex + 1 }} 步 · {{ guideStep.short }} —— {{ guideStep.what }}</p>
+              <p class="guide-spot-look">看这里：{{ guideStep.look }}</p>
+              <p class="guide-spot-term">行业术语：{{ guideStep.term }}</p>
+            </div>
             <h4>验证截图</h4>
             <img v-if="selected.screenshotPath" class="screenshot"
                  :src="screenshotUrl(selected.screenshotPath)" alt="验证截图" />
@@ -208,16 +222,24 @@
 
           <div class="block review" ref="reviewBlock" v-if="selected.status === 'WAITING_HUMAN'"
                :class="{ 'guide-highlight': guideFocus === 'review' }">
+            <div v-if="guideFocus === 'review'" class="guide-spot">
+              <p class="guide-spot-title">第 {{ guide.stepIndex + 1 }} 步 · {{ guideStep.short }} —— {{ guideStep.what }}</p>
+              <p class="guide-spot-look">看这里：{{ guideStep.look }}</p>
+              <p class="guide-spot-term">行业术语：{{ guideStep.term }}</p>
+            </div>
             <h4>人工判断</h4>
             <p class="hint">请查看上面的截图，判断 bug 是否修好。确认通过后，单子才会流转到「已修复」。</p>
             <input v-model="comment" placeholder="备注（可选）" />
             <div class="review-actions">
-              <button class="run-btn" @click="review(true)">确认修好</button>
+              <span class="tip-anchor">
+                <button class="run-btn" @click="review(true)">确认修好</button>
+                <span v-if="showReviewTip" class="tip-bubble tip-up tip-left">轮到你了：看完截图点这里（不满意就打回）</span>
+              </span>
               <button class="ghost-btn danger" @click="review(false)">打回</button>
             </div>
           </div>
 
-          <div class="block">
+          <div class="block" :class="{ 'guide-dim': guidedRunning }">
             <h4>操作历史</h4>
             <ol class="history">
               <li v-for="(item, index) in selected.history" :key="index">
@@ -230,6 +252,28 @@
         </section>
       </div>
     </main>
+
+    <!-- 底部悬浮操作条：滚到哪都在，操作不必回顶部 -->
+    <div v-if="guide && guide.phase === 'walk'" class="guide-dock">
+      <span class="dock-step">第 {{ guide.stepIndex + 1 }} / {{ GUIDE_STEPS.length }} 步 · {{ guideStep ? guideStep.short : '' }}</span>
+      <span v-if="!guideStepReady" class="dock-waiting"><span class="spinner"></span>AI 正在真实执行…</span>
+      <span class="dock-spacer"></span>
+      <button class="ghost-btn small" @click="toggleAutoPlay">{{ guide.auto ? '停止自动播放' : '自动播放' }}</button>
+      <button class="ghost-btn small" @click="scrollToFocus">回到当前步骤</button>
+      <button class="ghost-btn small danger" @click="exitGuide">退出</button>
+      <span v-if="guideStep && guideStep.key !== 'WAITING_HUMAN'" class="tip-anchor">
+        <button class="run-btn" :disabled="!guideStepReady" @click="guideNext">
+          {{ guideNextLabel }}
+        </button>
+        <span v-if="showNextTip" class="tip-bubble tip-up tip-right">点这里放行这一步，页面会带你去看关键位置</span>
+      </span>
+      <span v-else class="tip-anchor">
+        <button class="run-btn" :disabled="!guideStepReady" @click="scrollToReview">
+          {{ guideStepReady ? '去人工确认' : '等待 AI 执行…' }}
+        </button>
+        <span v-if="showReviewGoTip" class="tip-bubble tip-up tip-right">AI 的活干完了，点这里去下方做最终判断</span>
+      </span>
+    </div>
   </div>
 </template>
 
@@ -277,7 +321,7 @@ const GUIDE_STEPS = [
     term: '根因分析 + 证据链校验（防模型幻觉的工程手段）',
   },
   {
-    key: 'FIX_CODE', short: '改代码', focus: 'queue',
+    key: 'FIX_CODE', short: '改代码', focus: 'events',
     what: '再次真实调用大模型，给出修改前后的代码。程序把关：只许改示例程序的 src/ 业务代码、不许碰校验程序，最多改 2 个文件 30 行，超限就撤销重改；合格的修改提交到独立的 fix/单号 分支，不推送。',
     look: '运行过程里的「改代码」事件：改了哪个文件、几行，提交到了哪个分支。若看到「被打回」，那是关卡在拦截超限或违规的修改。',
     term: '最小变更 + 隔离分支（AI 的写权限被关进笼子）',
@@ -344,16 +388,17 @@ export default {
       comment: '',
       stages: STAGES,
       currentStage: null,
-      // 'classic' 走原来的 BugFixAgent；'graph' 走 LangGraph4j 图版本（BugFixGraphAgent）
-      mode: 'classic',
       graphOpen: false,
       graphSvg: '',
       graphError: '',
-      // 演示说明默认展开，让第一次进来的人知道点什么、看什么
-      introOpen: true,
+      // 演示说明默认收起，保持首屏清爽；第一次来的人有「引导演示」带路
+      introOpen: false,
       // 引导演示状态：null 表示不在引导中。事件先缓冲在 buffer 里，点「下一步」才放行到 events
       guide: null,
       GUIDE_TERMS,
+      GUIDE_STEPS,
+      // 手把手 tips：点过对应按钮就不再提示，localStorage 跨会话记忆
+      tipsDone: { entry: false, next: false },
     }
   },
   computed: {
@@ -390,11 +435,36 @@ export default {
     guideFocus() {
       return this.guideStep ? this.guideStep.focus : ''
     },
+    // 入口 tip：没点过引导、也没自由运行过时，指向「引导演示」按钮
+    showEntryTip() {
+      return !this.tipsDone.entry && !this.running && !this.guide
+    },
+    // 下一步 tip：引导第一步就绪、还没点过「下一步」时提示
+    showNextTip() {
+      return this.guidedRunning && !this.tipsDone.next && this.guide.stepIndex === 0 && this.guideStepReady
+    },
+    // 去审批 tip：第六步就绪、还没点过时提示
+    showReviewGoTip() {
+      return this.guidedRunning && !this.tipsDone.next
+        && this.guideStep && this.guideStep.key === 'WAITING_HUMAN' && this.guideStepReady
+    },
+    // 审批 tip：引导停在人工确认、审批区可见时，指向「确认修好」
+    showReviewTip() {
+      return this.guidedRunning && this.guideFocus === 'review' && this.guideStepReady
+        && this.selected && this.selected.status === 'WAITING_HUMAN'
+    },
   },
   created() {
     // EventSource 与定时器句柄不需要响应式，挂在实例上即可
     this.runSource = null
     this.guideTimer = null
+    this.preGuideOpen = null
+    try {
+      const saved = JSON.parse(localStorage.getItem('autofix-tips-done') || '{}')
+      this.tipsDone = { entry: !!saved.entry, next: !!saved.next }
+    } catch (e) {
+      // localStorage 不可用（隐私模式等）时 tips 按会话内记忆
+    }
   },
   beforeUnmount() {
     this.closeRunStream()
@@ -413,6 +483,18 @@ export default {
     stageLabel(stage) {
       const item = STAGES.find((s) => s.key === stage)
       return item ? item.label : '-'
+    },
+    /** 引导期间：非当前步骤的区块降透明度，仍可点击；不在引导中一律不弱化 */
+    guideDim(focusKey) {
+      return this.guidedRunning && !!this.guideFocus && this.guideFocus !== focusKey
+    },
+    markTipDone(key) {
+      this.tipsDone[key] = true
+      try {
+        localStorage.setItem('autofix-tips-done', JSON.stringify(this.tipsDone))
+      } catch (e) {
+        // 忽略存储失败，会话内仍生效
+      }
     },
     stageClass(key, index) {
       const reached = this.reachedIndex()
@@ -456,12 +538,12 @@ export default {
       // 运行会真实调用大模型：游客先引导登录（浏览工单/流程图不需要）
       const loggedIn = await this.ensureLoggedIn()
       if (!loggedIn) return
+      this.markTipDone('entry')
       this.running = true
       this.events = []
       this.currentStage = null
-      // 图版走 /run-graph（LangGraph4j 状态图），原版走 /run；两者的 SSE 事件格式完全一致
-      const endpoint = this.mode === 'graph' ? '/run-graph' : '/run'
-      this.openRunStream(endpoint, {
+      // 统一走图版 /run-graph（LangGraph4j 状态图）；SSE 事件格式与 /run 完全一致
+      this.openRunStream('/run-graph', {
         onEvent: (event) => this.events.push(event),
         onDone: () => {
           this.running = false
@@ -510,7 +592,7 @@ export default {
         this.events.push({ stage: '完成', message: `本次运行结束：${report.outcome}` })
         source.close()
         this.runSource = null
-        loadMe() // 刷新右上角剩余任务次数
+        loadMe() // 刷新右上角用户菜单里的剩余任务次数
         onDone(report)
       })
       // 今日任务额度用完：服务端进模型前拒绝
@@ -542,8 +624,13 @@ export default {
     async startGuide() {
       const loggedIn = await this.ensureLoggedIn()
       if (!loggedIn) return
+      this.markTipDone('entry')
       this.events = []
       this.currentStage = null
+      // 专注模式：收起说明与流程图面板，退出引导时还原
+      this.preGuideOpen = { intro: this.introOpen, graph: this.graphOpen }
+      this.introOpen = false
+      this.graphOpen = false
       this.guide = {
         phase: 'walk',
         stepIndex: 0,
@@ -556,7 +643,7 @@ export default {
         doneMessage: '',
         failMessage: '',
       }
-      this.openRunStream('/run', {
+      this.openRunStream('/run-graph', {
         onEvent: (event) => {
           const stage = STAGES.find((s) => s.label === event.stage)
           const key = stage && this.guide.buffer[stage.key] ? stage.key : 'OTHER'
@@ -571,27 +658,29 @@ export default {
             this.guide.failMessage = report.outcome === 'NO_TICKET'
               ? '没有可领的单子了（可能都处理过了）。点「重置数据」后再来一遍引导演示。'
               : `本次运行结果：${report.outcome}。可以退出引导后查看运行过程和单子详情，或重置数据重试。`
-            this.stopAutoPlay()
+            this.guideFailed()
           }
         },
         onQuota: (text) => {
           if (!this.guide) return
           this.guide.phase = 'failed'
           this.guide.failMessage = text
-          this.stopAutoPlay()
+          this.guideFailed()
         },
         onError: (text) => {
           if (!this.guide) return
           this.guide.phase = 'failed'
           this.guide.failMessage = '运行中断：' + text + '。可退出引导后重置数据重试。'
-          this.stopAutoPlay()
+          this.guideFailed()
         },
       })
-      nextTick(() => this.scrollToGuide())
+      // 第一步的讲解挂在队列表上，直接滚过去；后续步骤由 guideNext 滚动
+      nextTick(() => this.scrollToFocus())
     },
     /** 放行当前阶段：把缓冲的事件上屏，高亮对应区块，然后进入下一步 */
     guideNext() {
       if (!this.guide || this.guide.phase !== 'walk' || !this.guideStepReady) return
+      this.markTipDone('next')
       const step = GUIDE_STEPS[this.guide.stepIndex]
       const released = this.guide.buffer[step.key] || []
       this.events.push(...released)
@@ -607,10 +696,8 @@ export default {
         return
       }
       this.guide.stepIndex += 1
-      nextTick(() => {
-        this.scrollToGuide()
-        this.scrollToFocus()
-      })
+      // 讲解已就地挂在目标区块上，只滚到区块本身，不再回顶部
+      nextTick(() => this.scrollToFocus())
       if (this.guide.auto) this.scheduleAutoNext()
     },
     /** 自动播放：每步就绪后停 3.5 秒再放行，到人工确认停下 */
@@ -653,6 +740,20 @@ export default {
         ? '你确认后，单子才流转到「已修复」——这就是最后一道关卡：AI 做完了所有事，但状态的最终流转权在人手里。下面是这次演示涉及的行业术语，面试聊到可以直接用。'
         : '你打回了这张单子，它变成「已打回」、阶段退回「找原因」——AI 无法反驳也无法自行流转，这正是审批关卡的意义。想再演示一遍可点下方按钮重置数据。'
       this.currentStage = 'ADVANCE'
+      // 演示结束：恢复被专注模式收起的面板，术语小结在顶部展示
+      this.restorePanels()
+      nextTick(() => this.scrollToGuide())
+    },
+    restorePanels() {
+      if (this.preGuideOpen) {
+        this.introOpen = this.preGuideOpen.intro
+        this.graphOpen = this.preGuideOpen.graph
+        this.preGuideOpen = null
+      }
+    },
+    guideFailed() {
+      this.stopAutoPlay()
+      this.restorePanels()
       nextTick(() => this.scrollToGuide())
     },
     exitGuide() {
@@ -664,6 +765,7 @@ export default {
         this.events.push(...rest)
       }
       this.guide = null
+      this.restorePanels()
       this.loadTickets()
     },
     async restartGuide() {
@@ -689,7 +791,7 @@ export default {
     },
     scrollToFocus() {
       const refMap = {
-        queue: 'queuePanel', log: 'logBlock', rootCause: 'rootCauseBlock',
+        events: 'eventsPanel', queue: 'queuePanel', log: 'logBlock', rootCause: 'rootCauseBlock',
         screenshot: 'screenshotBlock', review: 'reviewBlock',
       }
       const el = this.$refs[refMap[this.guideFocus]]
@@ -897,40 +999,6 @@ export default {
   font-size: 0.65rem;
 }
 
-/* ── 运行模式切换：原版 / 图版 ── */
-.mode-switch {
-  display: flex;
-  border: 1px solid var(--border-subtle);
-  border-radius: 10px;
-  overflow: hidden;
-  height: 36px;
-}
-
-.mode-switch.disabled {
-  opacity: 0.4;
-}
-
-.mode-switch button {
-  padding: 0 0.8rem;
-  border: none;
-  background: transparent;
-  color: var(--text-muted);
-  font-family: var(--font-display);
-  font-size: 0.7rem;
-  letter-spacing: 0.06em;
-  cursor: pointer;
-  transition: all 0.25s ease;
-}
-
-.mode-switch button.on {
-  color: #fff;
-  background: var(--reflection-primary);
-}
-
-.mode-switch button:disabled {
-  cursor: not-allowed;
-}
-
 /* ── 流程图面板 ── */
 /* ── Intro (demo guide) ── */
 .intro-panel {
@@ -981,9 +1049,9 @@ export default {
   border-color: var(--reflection-border);
 }
 
-.guide-head-actions {
-  display: flex;
-  gap: 0.5rem;
+/* walk 阶段顶部窄条：只留进度，讲解下沉到当前区块 */
+.guide-strip {
+  margin-bottom: 1rem;
 }
 
 .guide-progress {
@@ -991,7 +1059,7 @@ export default {
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem;
-  margin: 0 0 0.9rem;
+  margin: 0;
   padding: 0;
 }
 
@@ -1026,29 +1094,6 @@ export default {
   color: var(--text-primary);
 }
 
-.guide-look, .guide-term, .guide-dynamic {
-  margin: 0.25rem 0;
-  font-size: 0.8rem;
-  color: var(--text-secondary);
-}
-
-.guide-look strong, .guide-term strong {
-  color: var(--reflection-primary);
-}
-
-.guide-dynamic {
-  color: var(--warn);
-}
-
-.guide-waiting {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-top: 0.6rem;
-  font-size: 0.8rem;
-  color: var(--text-muted);
-}
-
 .guide-actions {
   display: flex;
   gap: 0.6rem;
@@ -1079,11 +1124,196 @@ export default {
   color: var(--text-secondary);
 }
 
-/* 引导当前步骤指向的区块：呼吸边框提示「看这里」 */
+/* 引导当前步骤指向的区块：边框提示「看这里」 */
 .guide-highlight {
   border-color: var(--reflection-primary) !important;
   box-shadow: 0 0 0 3px var(--reflection-tint);
   border-radius: 12px;
+}
+
+/* 非当前步骤的区块：降透明度但不禁用，仍可点击 */
+.guide-dim {
+  opacity: 0.45;
+  transition: opacity 0.3s ease;
+}
+
+.guide-dim:hover {
+  opacity: 0.85;
+}
+
+/* 就地讲解条：插在当前区块顶部，解释跟着视线走 */
+.guide-spot {
+  background: var(--reflection-tint);
+  border: 1px solid var(--reflection-border);
+  border-radius: 10px;
+  padding: 0.6rem 0.85rem;
+  margin-bottom: 0.75rem;
+}
+
+.guide-spot-title {
+  margin: 0 0 0.3rem;
+  font-size: 0.82rem;
+  color: var(--text-primary);
+}
+
+.guide-spot-look, .guide-spot-term, .guide-spot-dynamic {
+  margin: 0.15rem 0;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.guide-spot-term {
+  color: var(--reflection-primary);
+}
+
+.guide-spot-dynamic {
+  color: var(--warn);
+}
+
+/* ── 手把手 tips 气泡 ── */
+.tip-anchor {
+  position: relative;
+  display: inline-flex;
+}
+
+.tip-bubble {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  width: max-content;
+  max-width: 240px;
+  padding: 0.45rem 0.7rem;
+  border-radius: 10px;
+  background: var(--reflection-primary);
+  color: #fff;
+  font-size: 0.72rem;
+  line-height: 1.5;
+  box-shadow: var(--shadow-md);
+  pointer-events: none;
+  animation: tip-float 1.6s ease-in-out infinite;
+}
+
+/* 按钮下方的气泡（入口按钮在顶栏，气泡往下挂） */
+.tip-down {
+  top: calc(100% + 10px);
+}
+
+.tip-down::before {
+  content: '';
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 6px solid transparent;
+  border-bottom-color: var(--reflection-primary);
+}
+
+/* 按钮上方的气泡（底栏/审批区，气泡往上冒） */
+.tip-up {
+  bottom: calc(100% + 10px);
+}
+
+.tip-up::before {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 6px solid transparent;
+  border-top-color: var(--reflection-primary);
+}
+
+@keyframes tip-float {
+  0%, 100% { transform: translateX(-50%) translateY(0); }
+  50% { transform: translateX(-50%) translateY(-3px); }
+}
+
+/* 靠右缘的按钮（底栏下一步/去确认）：气泡右对齐向左展开，避免超出视口；箭头仍指按钮中心 */
+.tip-right {
+  left: auto;
+  right: -4px;
+  transform: none;
+  animation: tip-float-right 1.6s ease-in-out infinite;
+}
+
+.tip-right::before {
+  left: auto;
+  right: 28px;
+  transform: none;
+}
+
+@keyframes tip-float-right {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+
+/* 靠左缘的按钮（审批区确认修好）：气泡左对齐向右展开；箭头仍指按钮中心 */
+.tip-left {
+  left: -4px;
+  transform: none;
+  animation: tip-float-right 1.6s ease-in-out infinite;
+}
+
+.tip-left::before {
+  left: 28px;
+  transform: none;
+}
+
+.tip-pulse {
+  animation: tip-glow 1.6s ease-in-out infinite;
+}
+
+@keyframes tip-glow {
+  0%, 100% { box-shadow: 0 0 0 0 var(--reflection-tint); }
+  50% { box-shadow: 0 0 0 6px var(--reflection-tint); }
+}
+
+/* 底部悬浮操作条：固定在滚动容器底部，滚到哪都能操作 */
+.guide-dock {
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.7rem 1.25rem;
+  background: var(--glass-bg);
+  backdrop-filter: blur(20px);
+  border-top: 1px solid var(--reflection-border);
+  box-shadow: var(--shadow-lg);
+}
+
+.dock-step {
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--reflection-primary);
+  white-space: nowrap;
+}
+
+.dock-waiting {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.dock-spacer {
+  flex: 1;
+}
+
+@media (max-width: 900px) {
+  .guide-dock {
+    flex-wrap: wrap;
+  }
+
+  .dock-spacer {
+    display: none;
+  }
 }
 
 @media (max-width: 900px) {
@@ -1377,8 +1607,15 @@ export default {
   margin-bottom: 0.5rem;
 }
 
+.block-head h3,
 .block-head h4 {
   margin-bottom: 0;
+}
+
+.queue-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
 }
 
 .code {
