@@ -11,6 +11,20 @@
         <h1>FENG AI AGENT</h1>
       </div>
 
+      <!-- 公开演示通道：面试官/访客免注册一键进入，账号本身公开（demo/88888888，paid 额度） -->
+      <div class="demo-panel">
+        <div class="demo-text">
+          <strong>面试官 / 访客快速体验</strong>
+          <span>演示账号 demo / 88888888，每日额度充足，免注册</span>
+        </div>
+        <button type="button" class="demo-btn" :disabled="submitting" @click="demoLogin">
+          {{ submitting ? '请稍候…' : '一键体验 →' }}
+        </button>
+        <p class="demo-guide">
+          推荐体验：<a href="/autofix">自动排障</a> · <a href="/tech-trend">技术动向</a> · <a href="/mcp-tokens">MCP 接入</a>
+        </p>
+      </div>
+
       <div class="mode-tabs">
         <button :class="{ active: mode === 'login' }" @click="switchMode('login')">登录</button>
         <button :class="{ active: mode === 'register' }" @click="switchMode('register')">注册</button>
@@ -77,13 +91,23 @@ async function submit() {
     error.value = '请输入用户名和密码'
     return
   }
+  await doAuth(mode.value, username.value.trim(), password.value)
+}
+
+/** 演示账号一键登录：不走表单校验，直接以 demo 账号建立会话 */
+function demoLogin() {
+  if (submitting.value) return
+  doAuth('login', 'demo', '88888888')
+}
+
+async function doAuth(authMode, name, pwd) {
   submitting.value = true
   error.value = ''
   try {
-    if (mode.value === 'login') {
-      await login(username.value.trim(), password.value)
+    if (authMode === 'login') {
+      await login(name, pwd)
     } else {
-      await register(username.value.trim(), password.value)
+      await register(name, pwd)
     }
     const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
     // 只接受站内相对路径，防开放重定向
@@ -170,6 +194,68 @@ async function submit() {
   letter-spacing: 0.2em;
   color: var(--text-primary);
   margin-top: 0.4rem;
+}
+
+.demo-panel {
+  margin-bottom: 1.25rem;
+  padding: 0.85rem 0.9rem;
+  border: 1px solid var(--manus-border);
+  border-radius: 12px;
+  background: var(--manus-tint);
+}
+
+.demo-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  margin-bottom: 0.6rem;
+}
+
+.demo-text strong {
+  font-size: 0.82rem;
+  color: var(--manus-primary);
+}
+
+.demo-text span {
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+}
+
+.demo-btn {
+  width: 100%;
+  height: 36px;
+  border: none;
+  border-radius: 9px;
+  background: var(--manus-primary);
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.25s ease;
+}
+
+.demo-btn:hover:not(:disabled) {
+  background: var(--manus-secondary);
+}
+
+.demo-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.demo-guide {
+  margin-top: 0.55rem;
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.demo-guide a {
+  color: var(--manus-primary);
+  text-decoration: none;
+}
+
+.demo-guide a:hover {
+  text-decoration: underline;
 }
 
 .mode-tabs {

@@ -8,6 +8,13 @@ CREATE TABLE IF NOT EXISTS user_account (
     created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- 公开演示账号（登录页"一键体验"入口）：demo / 88888888，tier=paid。
+-- 供面试官/访客免注册体验，额度走 paid 档；账号本身就是公开的，哈希入库不算泄密。
+-- ON CONFLICT DO NOTHING 幂等：已存在则不动，避免每次启动重置密码/等级。
+INSERT INTO user_account (username, password_hash, tier)
+VALUES ('demo', '$2a$10$YXTmWlFMnEsl8LZ/xuS1GO2JHR3M8zBGfzxle5YmNoTIfSydCQ8l.', 'paid')
+ON CONFLICT (username) DO NOTHING;
+
 CREATE TABLE IF NOT EXISTS quota_usage (
     user_id    BIGINT NOT NULL,
     usage_date DATE   NOT NULL,
