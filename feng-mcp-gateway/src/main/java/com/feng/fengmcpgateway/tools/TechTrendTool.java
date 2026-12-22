@@ -80,6 +80,12 @@ public class TechTrendTool {
                 "本周综述尚未生成或日报天数不足。请在平台技术动向页面查看/触发生成。");
     }
 
+    @Tool(description = "Get the tech trend module's topic configuration: currently effective topics "
+            + "plus recommended presets. Read-only; does not modify anything.")
+    public String techTrendTopics() {
+        return fetch("/ai/tech-trend/topics", null);
+    }
+
     /** 统一请求与边界语义：200 返回 body；204/404 返回结构化提示；其余状态抛异常走闸④ */
     private String fetch(String path, String absentHint) {
         if (baseUrl.isEmpty()) {
@@ -93,7 +99,7 @@ public class TechTrendTool {
         }
         return switch (reply.status()) {
             case 200 -> reply.body();
-            case 204, 404 -> hint(absentHint);
+            case 204, 404 -> hint(absentHint == null ? "上游无内容（" + path + "）" : absentHint);
             default -> throw new IllegalStateException(
                     "主应用返回异常状态 " + reply.status() + "（" + path + "）");
         };

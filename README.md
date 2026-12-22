@@ -99,7 +99,7 @@ flowchart LR
         META["对外只暴露 4 个元工具<br/>list_tools · get_tool_schema · invoke_tool · help"]
         GATE["invoke_tool 四道闸<br/>白名单 → 参数校验 → 引导提示 → 异常兜底"]
         REG["ToolRegistry 注册表<br/>真实工具的完整定义只存在这里"]
-        TOOLS["12 个真实工具<br/>计算器 · 时间 · 哈希编码 · JSON 格式化<br/>日期计算 · 文本处理 · 搜图等"]
+        TOOLS["17 个真实工具<br/>AutoFix 排障工单 · 技术动向简报与主题 · 平台健康<br/>计算器 · 时间 · 哈希编码 · JSON 格式化 · 搜图等"]
     end
 
     CLIENT -->|"① list_tools 找工具<br/>只返回名称和一句话说明"| META
@@ -112,11 +112,12 @@ flowchart LR
     GATE -->|"失败：结构化错误 + 下一步指引"| CLIENT
 ```
 
-- **三跳调用**：先找工具，再取参数定义，最后执行。按 12 个工具的规模实测，基线上下文从 1634 token 降到 467 token，减少 71.4%。
+- **三跳调用**：先找工具，再取参数定义，最后执行。按 17 个工具的规模实测，基线上下文从 1840 token 降到 471 token，减少 74.4%。
 - **错误即引导**：调用失败时不抛裸异常，而是返回结构化错误并附上“下一步该调哪个元工具”；连续失败两次时，服务端主动附上 `help` 摘要。
 - **参数定义零手写**：直接复用 Spring AI 的 `ToolDefinition`，注册表和校验闸门用的是同一份定义。
+- **接的是本项目自己的能力**：17 个工具里有 8 个桥接主应用的真实只读接口（AutoFix 工单列表/详情/流程图、技术动向简报与主题配置、平台健康），外部 AI 客户端因此能直接查这个平台的业务数据，而不只是用一批通用小工具。桥接是纯 HTTP + 零主应用改动，新增一个业务工具只需“一个工具类 + 两行注册”。
 
-详细设计见 [`docs/mcp-gateway/design.md`](docs/mcp-gateway/design.md)。
+详细设计见 [`docs/mcp-gateway/design.md`](docs/mcp-gateway/design.md) 与 [`docs/mcp-gateway/platform-tools-design.md`](docs/mcp-gateway/platform-tools-design.md)。
 
 ### 3. 每日技术动向（TechTrend）
 

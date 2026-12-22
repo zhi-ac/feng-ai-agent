@@ -3,16 +3,14 @@ package com.feng.fengmcpgateway;
 import com.feng.fengmcpgateway.guard.SchemaValidator;
 import com.feng.fengmcpgateway.meta.MetaTools;
 import com.feng.fengmcpgateway.registry.ToolRegistry;
+import com.feng.fengmcpgateway.tools.AppBridgeTool;
 import com.feng.fengmcpgateway.tools.CalculatorTool;
-import com.feng.fengmcpgateway.tools.CronExplainTool;
 import com.feng.fengmcpgateway.tools.HashEncodeTool;
 import com.feng.fengmcpgateway.tools.ImageSearchTool;
-import com.feng.fengmcpgateway.tools.RandomGeneratorTool;
 import com.feng.fengmcpgateway.tools.ReadTextFileTool;
 import com.feng.fengmcpgateway.tools.TechTrendTool;
 import com.feng.fengmcpgateway.tools.TextTools;
 import com.feng.fengmcpgateway.tools.TimeTools;
-import com.feng.fengmcpgateway.tools.UnitConvertTool;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.ToolCallbacks;
 import org.springframework.beans.factory.annotation.Value;
@@ -34,27 +32,32 @@ public class GatewayConfig {
 /**
  * Creates and returns an array of ToolCallback instances.
  * These callbacks provide various functionalities like time calculations,
- * mathematical operations, unit conversions, text processing, and more.
+ * mathematical operations, text processing, and read-only bridges to the
+ * main platform (tech trend digests, AutoFix tickets, health check).
  *
  * @param tmpDir The temporary directory path, used by file reading tools
  * @param pexelsApiKey The API key for Pexels image search, can be empty if not configured
+ * @param techtrendBaseUrl The main app base url for tech trend bridge tools
+ * @param appBaseUrl The main app base url for AutoFix/health bridge tools,
+ *                   falls back to techtrendBaseUrl when not configured
  * @return An array of ToolCallback instances providing various tools and utilities
  */
     @Bean
     public ToolCallback[] realToolCallbacks(@Value("${gateway.tmp-dir}") String tmpDir,
                                             @Value("${gateway.pexels-api-key:}") String pexelsApiKey,
-                                            @Value("${gateway.techtrend-base-url:}") String techtrendBaseUrl) {
+                                            @Value("${gateway.techtrend-base-url:}") String techtrendBaseUrl,
+                                            @Value("${gateway.app-base-url:}") String appBaseUrl) {
+        // 业务桥接与技术动向默认同一个主应用；app-base-url 未配置时回退，配了才生效
+        String effectiveAppBaseUrl = appBaseUrl == null || appBaseUrl.isBlank() ? techtrendBaseUrl : appBaseUrl;
         return ToolCallbacks.from(
                 new TimeTools(),                    // Provides time-related utilities
                 new CalculatorTool(),                // Provides mathematical calculation functions
-                new UnitConvertTool(),               // Provides unit conversion utilities
-                new RandomGeneratorTool(),           // Provides random number generation
                 new TextTools(),                    // Provides text processing utilities
                 new HashEncodeTool(),               // Provides encoding and hashing functions
-                new CronExplainTool(),              // Provides cron expression explanation
                 new ReadTextFileTool(Path.of(tmpDir)), // Provides text file reading functionality using the temp directory
                 new ImageSearchTool(pexelsApiKey),  // Provides image search functionality using Pexels API
-                new TechTrendTool(techtrendBaseUrl) // 主工程技术动向只读桥接（今日/归档/周报）
+                new TechTrendTool(techtrendBaseUrl), // 主工程技术动向只读桥接（今日/归档/周报/主题）
+                new AppBridgeTool(effectiveAppBaseUrl) // 主工程业务只读桥接（AutoFix 工单/流程图、平台健康）
         );
     }
 
@@ -77,10 +80,6 @@ public class GatewayConfig {
                     "计算结果日期或天数差或星期", "{\"operation\":\"add\",\"date\":\"2026-12-15\",\"value\":\"7\"}");
             case "calculator" -> registry.register(cb, "数学表达式求值，支持四则、幂、括号", "math",
                     "数值结果字符串", "{\"expression\":\"(1+2)*3^2\"}");
-            case "unitConvert" -> registry.register(cb, "单位换算：长度/重量/温度/数据大小", "math",
-                    "换算等式，如 1 km = 0.621371 mile", "{\"value\":1,\"fromUnit\":\"km\",\"toUnit\":\"mile\"}");
-            case "randomGenerator" -> registry.register(cb, "生成随机整数、随机字符串、UUID 或掷骰子", "math",
-                    "随机值字符串", "{\"type\":\"int\",\"min\":1,\"max\":10}");
             case "textStats" -> registry.register(cb, "统计文本字符数、词数、行数、中文占比", "text",
                     "统计结果中文摘要", "{\"text\":\"你好 world\"}");
             case "textTransform" -> registry.register(cb, "文本转换：大小写/去空白/反转/截取", "text",
@@ -89,8 +88,6 @@ public class GatewayConfig {
                     "处理后的 JSON 或校验结论", "{\"json\":\"{\\\"a\\\":1}\",\"operation\":\"pretty\"}");
             case "hashAndEncode" -> registry.register(cb, "MD5/SHA-256 摘要与 Base64 编解码", "dev",
                     "十六进制摘要或 Base64 字符串", "{\"text\":\"hello\",\"operation\":\"sha256\"}");
-            case "cronExplain" -> registry.register(cb, "cron 表达式逐字段翻译成中文", "dev",
-                    "字段级中文说明", "{\"expression\":\"0 9 * * 1-5\"}");
             case "readTextFile" -> registry.register(cb, "读取 tmp 目录下的 UTF-8 文本文件", "file",
                     "文件内容，超 2 万字截断", "{\"path\":\"notes/a.txt\"}");
             case "searchImage" -> registry.register(cb, "Pexels 关键词搜图，返回图片 URL 列表", "image",
@@ -101,6 +98,16 @@ public class GatewayConfig {
                     "该日简报 JSON；无归档时返回 available=false 提示", "{\"date\":\"2026-12-19\"}");
             case "techDigestWeekly" -> registry.register(cb, "本周 AI 技术动向综述（日报分层聚合）", "tech",
                     "周报 JSON；数据不足/未生成时返回 available=false 提示", "{}");
+            case "techTrendTopics" -> registry.register(cb, "技术动向的主题配置（生效主题+推荐主题）", "tech",
+                    "主题配置 JSON", "{}");
+            case "autofixTickets" -> registry.register(cb, "AutoFix 排障工单列表（单号/标题/状态/阶段/根因）", "autofix",
+                    "工单数组 JSON", "{}");
+            case "autofixTicketDetail" -> registry.register(cb, "按单号查一张 AutoFix 工单详情（根因/依据/历史）", "autofix",
+                    "工单 JSON；不存在时返回 available=false 提示", "{\"ticketId\":\"BUG-001\"}");
+            case "autofixFlowGraph" -> registry.register(cb, "AutoFix 智能体工作流程图（LangGraph4j 状态图 Mermaid 源码）", "autofix",
+                    "Mermaid 文本", "{}");
+            case "platformHealth" -> registry.register(cb, "探测主平台是否在线，返回状态与延迟", "ops",
+                    "up/latencyMs JSON；不可达时报错", "{}");
             default -> throw new IllegalStateException("工具缺少注册元数据（摘要/分类/示例）: " + name);
         }
     }

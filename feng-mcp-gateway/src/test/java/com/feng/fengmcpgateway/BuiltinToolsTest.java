@@ -1,13 +1,10 @@
 package com.feng.fengmcpgateway;
 
 import com.feng.fengmcpgateway.tools.CalculatorTool;
-import com.feng.fengmcpgateway.tools.CronExplainTool;
 import com.feng.fengmcpgateway.tools.HashEncodeTool;
-import com.feng.fengmcpgateway.tools.RandomGeneratorTool;
 import com.feng.fengmcpgateway.tools.ReadTextFileTool;
 import com.feng.fengmcpgateway.tools.TextTools;
 import com.feng.fengmcpgateway.tools.TimeTools;
-import com.feng.fengmcpgateway.tools.UnitConvertTool;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -19,7 +16,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 12 个内置工具中可离线验证的核心逻辑（searchImage 需密钥与外网，不在此测）。
+ * 自包含内置工具中可离线验证的核心逻辑（searchImage 需密钥与外网，不在此测；
+ * 桥接类工具见 TechTrendToolTest / AppBridgeToolTest）。
  */
 class BuiltinToolsTest {
 
@@ -34,29 +32,6 @@ class BuiltinToolsTest {
         assertThrows(IllegalArgumentException.class, () -> c.calculator("1/0"));
         assertThrows(IllegalArgumentException.class, () -> c.calculator("1+"));
         assertThrows(IllegalArgumentException.class, () -> c.calculator("(1+2"));
-    }
-
-    @Test
-    void unitConvertAcrossCategories() {
-        UnitConvertTool u = new UnitConvertTool();
-        assertTrue(u.unitConvert(1, "km", "m").contains("1000"));
-        assertTrue(u.unitConvert(0, "c", "f").contains("32"));
-        assertTrue(u.unitConvert(1, "gb", "mb").contains("1024"));
-        assertTrue(u.unitConvert(1, "kg", "lb").startsWith("1 kg = 2.20462"));
-        assertThrows(IllegalArgumentException.class, () -> u.unitConvert(1, "km", "kg"));
-    }
-
-    @Test
-    void randomGeneratorBoundsAndTypes() {
-        RandomGeneratorTool r = new RandomGeneratorTool();
-        for (int i = 0; i < 20; i++) {
-            int v = Integer.parseInt(r.randomGenerator("int", 5, 5, null));
-            assertEquals(5, v);
-        }
-        assertEquals(32, r.randomGenerator("string", null, null, 32).length());
-        assertEquals(36, r.randomGenerator("uuid", null, null, null).length());
-        assertTrue(r.randomGenerator("dice", 3, null, null).contains("合计"));
-        assertThrows(IllegalArgumentException.class, () -> r.randomGenerator("int", 10, 1, null));
     }
 
     @Test
@@ -102,18 +77,6 @@ class BuiltinToolsTest {
         assertTrue(t.dateCalculate("diff", "2026-12-15", "2026-12-20").contains("5"));
         assertTrue(t.dateCalculate("weekday", "2026-12-15", null).contains("星期二"));
         assertTrue(t.currentTime("UTC", null).contains("UTC"));
-    }
-
-    @Test
-    void cronExplainFiveAndSixFields() {
-        CronExplainTool c = new CronExplainTool();
-        String five = c.cronExplain("0 9 * * 1-5");
-        assertTrue(five.contains("周一到周五"));
-        assertTrue(five.contains("分钟"));
-        String six = c.cronExplain("*/10 * * * * *");
-        assertTrue(six.contains("秒"));
-        assertTrue(six.contains("每 10 个单位"));
-        assertThrows(IllegalArgumentException.class, () -> c.cronExplain("* * *"));
     }
 
     @Test

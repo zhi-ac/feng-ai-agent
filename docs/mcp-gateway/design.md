@@ -5,6 +5,7 @@
 
 - 日期：2026-12-15
 - 状态：**代码完成**。离线单测 25 个全绿；协议级冒烟通过（tools/list 恰好 4 个元工具、invoke_tool 三跳链路真实执行成功）。真实模型三跳自测待用户进行（见 §6）
+- 后续演进：`techtrend-tool-design.md`（技术动向只读桥接）、`token-auth-design.md`（传输层鉴权）、`phase2-design.md`（manus 桥接，待确认）、`platform-tools-design.md`（AutoFix/健康业务桥接 + 玩具工具清理，2026-12-22）
 
 ---
 
@@ -81,6 +82,10 @@ feng-mcp-gateway/
 > 你面对一个渐进式工具服务：先 list_tools 找工具，再 get_tool_schema 取参数，最后 invoke_tool 执行。同一会话内已取过 schema 且 hash 未变的工具可直接 invoke。迷路时调 help。
 
 ## 5. 首批内置工具（12 个，已确认，自包含、不动主工程）
+
+> **2026-12-22 更新**：本节是一期的历史记录，保留原样。其中 `unitConvert`/`randomGenerator`/`cronExplain`
+> 三个与项目业务无关的玩具工具已删除，并新增 5 个桥接主应用真实业务的只读工具，当前工具总数 17。
+> 变更详情见 `platform-tools-design.md`。
 
 刻意覆盖"无参 / 单参 / 多参 / 枚举"四种 schema 复杂度，参数越复杂全量暴露越亏，渐进式优势越明显。
 

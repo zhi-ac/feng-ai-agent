@@ -17,6 +17,9 @@ gateway:
   # 技术动向三工具的上游主应用地址（含 context-path /api）。
   # 本机开发默认 localhost:8123；Docker 同机部署用环境变量覆盖为 http://app:8123/api
   techtrend-base-url: ${TECHTREND_BASE_URL:http://localhost:8123/api}
+  # AutoFix/健康桥接工具的上游地址。不配置时自动回退到 techtrend-base-url（同一个主应用），
+  # 只有业务接口部署在不同主机时才需要显式设置 gateway.app-base-url
+  # app-base-url: ${APP_BASE_URL:http://localhost:8123/api}
   # MCP 传输层鉴权（docs/mcp-gateway/token-auth-design.md）：
   # none 本地开发直通 / static 静态串 / introspect 主应用内省（生产）
   auth:

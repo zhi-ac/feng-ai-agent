@@ -54,7 +54,7 @@ public class MetaTools {
             + "Step 1 of 3, then get_tool_schema, then invoke_tool. Optional keyword/category filters.")
     public String listTools(
             @ToolParam(required = false, description = "keyword matching name or summary, case-insensitive") String keyword,
-            @ToolParam(required = false, description = "category: text/math/time/file/image/dev/tech") String category) {
+            @ToolParam(required = false, description = "category: text/math/time/file/image/dev/tech/autofix/ops") String category) {
         List<ToolEntry> found = registry.search(keyword, category);
         JSONObject result = new JSONObject();
         result.set("total", found.size());

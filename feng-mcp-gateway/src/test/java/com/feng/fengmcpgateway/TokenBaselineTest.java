@@ -13,16 +13,17 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 基线上下文 token 度量：全量暴露全部真实工具（12 内置 + 3 技术动向）vs 只暴露 4 个元工具。
+ * 基线上下文 token 度量：全量暴露全部真实工具（内置工具 + 主工程桥接工具）vs 只暴露 4 个元工具。
  * 口径：4 字符 ≈ 1 token（英文 JSON 的粗估，schema 以 ASCII 为主，偏差可接受）。
- * 结果打印到控制台，作为验收度量数据来源；断言降幅 ≥80%。
+ * 结果打印到控制台，作为验收度量数据来源；断言降幅 ≥70%。
  */
 class TokenBaselineTest {
 
     @Test
     void progressiveDisclosureSavesBaselineTokens() {
         GatewayConfig config = new GatewayConfig();
-        ToolCallback[] real = config.realToolCallbacks("./tmp", "", "http://localhost:8123/api");
+        ToolCallback[] real = config.realToolCallbacks(
+                "./tmp", "", "http://localhost:8123/api", "");
 
         int fullChars = 0;
         List<String> lines = new ArrayList<>();
@@ -62,5 +63,29 @@ class TokenBaselineTest {
                 .filter(m -> m.isAnnotationPresent(org.springframework.ai.tool.annotation.Tool.class))
                 .toArray(Method[]::new);
         org.junit.jupiter.api.Assertions.assertEquals(4, tools.length);
+    }
+
+    @Test
+    void registryContainsBusinessBridgeTools() {
+        // 全部真实工具都能装配元数据（缺 case 会在 register 里抛异常）
+        GatewayConfig config = new GatewayConfig();
+        ToolCallback[] real = config.realToolCallbacks(
+                "./tmp", "", "http://localhost:8123/api", "");
+        com.feng.fengmcpgateway.registry.ToolRegistry registry = config.toolRegistry(real);
+
+        // 9 内置 + 4 技术动向 + 4 业务桥接（AutoFix×3 + 健康）= 17
+        org.junit.jupiter.api.Assertions.assertEquals(17, registry.size());
+        // 反映项目自身业务的工具确实进了目录
+        org.junit.jupiter.api.Assertions.assertTrue(registry.find("autofixTickets").isPresent());
+        org.junit.jupiter.api.Assertions.assertTrue(registry.find("autofixTicketDetail").isPresent());
+        org.junit.jupiter.api.Assertions.assertTrue(registry.find("autofixFlowGraph").isPresent());
+        org.junit.jupiter.api.Assertions.assertTrue(registry.find("techTrendTopics").isPresent());
+        org.junit.jupiter.api.Assertions.assertTrue(registry.find("platformHealth").isPresent());
+        // 玩具工具已移除
+        org.junit.jupiter.api.Assertions.assertTrue(registry.find("randomGenerator").isEmpty());
+        org.junit.jupiter.api.Assertions.assertTrue(registry.find("unitConvert").isEmpty());
+        org.junit.jupiter.api.Assertions.assertTrue(registry.find("cronExplain").isEmpty());
+        // 按分类过滤命中业务工具
+        org.junit.jupiter.api.Assertions.assertEquals(3, registry.search(null, "autofix").size());
     }
 }

@@ -74,6 +74,15 @@ class TechTrendToolTest {
     }
 
     @Test
+    void topicsReturnsBodyAndBuildsUrl() {
+        StubGet stub = new StubGet();
+        stub.reply = new TechTrendTool.Reply(200, "{\"topics\":[],\"presets\":[]}");
+        TechTrendTool tool = new TechTrendTool("http://localhost:8123/api", stub);
+        assertEquals(stub.reply.body(), tool.techTrendTopics());
+        assertEquals("http://localhost:8123/api/ai/tech-trend/topics", stub.urls.get(0));
+    }
+
+    @Test
     void unexpectedStatusAndUnreachableThrow() {
         StubGet stub = new StubGet();
         stub.reply = new TechTrendTool.Reply(500, "boom");
